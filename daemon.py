@@ -15,9 +15,104 @@ def should_trigger(context_track_ids: list[str], seed_id: str) -> bool:
     return seed_id in context_track_ids
 
 
-def poll_loop(sp, seed_playlist_id: str):
+def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
+             queue_fn=None, desc_fn=None, interval: float = 5,
+             max_iters: int | None = None, stop_event=None):
+    """Real poll loop: detect skip/finish/replay, grade, log, optionally queue.
+
+    queue_fn(prev_track_id: str, reward: float) -> reason dict | None
+    desc_fn(reason: dict) -> str (playlist description text, already capped)
+    Rate-limits desc_fn to once per 60s. Never raises on Spotify blips
+    (backoff), never blocks queue on embedding (caller's job).
+    """
     import time
-    last_id = None
+    import store
+
+    try:
+        store.init_db(db_path)
+    except Exception:
+        pass
+
+    last = None  # {track_id, progress_ms, duration_ms, replayed}
+    last_desc = 0.0
+    backoff = interval
+    iters = 0
+
+    def _parse(cur):
+        if not cur or not cur.get("item"):
+            return None
+        item = cur["item"]
+        return {
+            "track_id": item.get("id"),
+            "progress_ms": cur.get("progress_ms") or 0,
+            "duration_ms": item.get("duration_ms") or 0,
+            "context_uri": (cur.get("context") or {}).get("uri", ""),
+        }
+
     while True:
-        cur = sp.current_playback()
-        time.sleep(5)
+        if max_iters is not None and iters >= max_iters:
+            break
+        if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
+            break
+        iters += 1
+        try:
+            cur = _parse(sp.current_playback())
+        except Exception:
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 60)
+            continue
+        backoff = interval
+
+        if cur is None or not cur["track_id"]:
+            time.sleep(interval)
+            continue
+
+        if last is None:
+            last = {**cur, "replayed": False}
+            time.sleep(interval)
+            continue
+
+        if cur["track_id"] == last["track_id"]:
+            # Scrubbed back >5s -> obsessed, mark replay.
+            if cur["progress_ms"] < last["progress_ms"] - 5000:
+                last["replayed"] = True
+            last["progress_ms"] = cur["progress_ms"]
+            last["duration_ms"] = cur["duration_ms"] or last["duration_ms"]
+            time.sleep(interval)
+            continue
+
+        # Track changed -> grade the previous one.
+        prev = last
+        dur = prev["duration_ms"] or cur["duration_ms"] or 0
+        prog = prev["progress_ms"] or 0
+        replayed = bool(prev.get("replayed"))
+        # Within 10s of the end (or >=80% with generous dur) counts as finished.
+        finished = dur and prog >= max(dur - 10000, int(dur * 0.8))
+        skipped_at = None if (finished and not replayed) else prog
+        try:
+            reward = grade_reward(skipped_at, dur, replayed)
+        except Exception:
+            reward = 0.0
+        try:
+            store.log_play(db_path, prev["track_id"], skipped_at, dur, reward)
+        except Exception:
+            pass
+
+        # Queue next banger only when seed playlist is in context.
+        try:
+            ctx_ids = [cur.get("context_uri", ""), prev.get("context_uri", "")]
+            triggered = any(seed_playlist_id and seed_playlist_id in c for c in ctx_ids)
+            if triggered and queue_fn is not None:
+                reason = queue_fn(prev["track_id"], reward)
+                now = time.monotonic()
+                if reason and desc_fn is not None and (now - last_desc) >= 60:
+                    try:
+                        desc_fn(reason)
+                        last_desc = now
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+        last = {**cur, "replayed": False}
+        time.sleep(interval)
