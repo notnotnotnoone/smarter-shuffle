@@ -38,3 +38,39 @@ def test_get_vector_miss_embeds_and_caches(monkeypatch, tmp_path):
     monkeypatch.setattr(e, "embed_preview", lambda path: [0.1, 0.2])
     assert e.get_vector("Song", "Artist") == [0.1, 0.2]
     assert e._cache_get("Artist - Song") == [0.1, 0.2]
+
+
+def test_get_vector_deezer_exception_returns_none(monkeypatch):
+    import embed as e
+    e._CACHE.clear()
+
+    def boom(*a, **k):
+        raise TimeoutError("deezer down")
+
+    monkeypatch.setattr(e, "fetch_deezer_preview", boom)
+    assert e.get_vector("Song", "Artist") is None
+
+
+def test_fetch_deezer_preview_network_error_returns_none(monkeypatch):
+    import embed as e
+    import requests
+
+    def boom(*a, **k):
+        raise requests.ConnectionError("offline")
+
+    monkeypatch.setattr(requests, "get", boom)
+    assert e.fetch_deezer_preview("Song", "Artist") is None
+
+
+def test_get_vector_embed_exception_returns_none(monkeypatch, tmp_path):
+    import embed as e
+    e._CACHE.clear()
+    p = tmp_path / "prev.mp3"
+    p.write_bytes(b"fake")
+    monkeypatch.setattr(e, "fetch_deezer_preview", lambda t, a: str(p))
+
+    def boom(path):
+        raise RuntimeError("model blew up")
+
+    monkeypatch.setattr(e, "embed_preview", boom)
+    assert e.get_vector("Song", "Artist") is None

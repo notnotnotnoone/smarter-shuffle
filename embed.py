@@ -17,20 +17,27 @@ def _cache_put(k: str, v):
 
 
 def fetch_deezer_preview(title: str, artist: str) -> str | None:
-    """Search Deezer, download first 30s preview to /tmp/prev.mp3."""
-    import requests
+    """Search Deezer, download first 30s preview to /tmp/prev.mp3.
 
-    q = f"{artist} {title}"
-    r = requests.get("https://api.deezer.com/search", params={"q": q}, timeout=10)
-    data = r.json().get("data", [])
-    if not data:
+    Never raises: any network/JSON/IO error returns None so the
+    caller can queue a dumb candidate instead of stalling.
+    """
+    try:
+        import requests
+
+        q = f"{artist} {title}"
+        r = requests.get("https://api.deezer.com/search", params={"q": q}, timeout=10)
+        data = r.json().get("data", [])
+        if not data:
+            return None
+        url = data[0].get("preview")
+        if not url:
+            return None
+        p = "/tmp/prev.mp3"
+        open(p, "wb").write(requests.get(url, timeout=10).content)
+        return p
+    except Exception:
         return None
-    url = data[0].get("preview")
-    if not url:
-        return None
-    p = "/tmp/prev.mp3"
-    open(p, "wb").write(requests.get(url, timeout=10).content)
-    return p
 
 
 def potato_rip(yt_id: str) -> str | None:
@@ -67,10 +74,13 @@ def get_vector(title: str, artist: str) -> list[float] | None:
     hit = _cache_get(k)
     if hit:
         return hit
-    p = fetch_deezer_preview(title, artist)
-    if p:
-        v = embed_preview(p)
-        if v:
-            _cache_put(k, v)
-            return v
+    try:
+        p = fetch_deezer_preview(title, artist)
+        if p:
+            v = embed_preview(p)
+            if v:
+                _cache_put(k, v)
+                return v
+    except Exception:
+        return None
     return None
