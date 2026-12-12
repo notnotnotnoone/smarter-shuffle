@@ -35,6 +35,8 @@ def score_candidate(cand_vec, session_vec, yt_rank: float, novelty: float) -> fl
 
 
 def pick_with_chaos(scored: list[dict], chaos: float = 0.2):
+    if not scored:
+        return None
     scored = sorted(scored, key=lambda x: x["score"], reverse=True)
     if random.random() < chaos and len(scored) > 5:
         return random.choice(scored[5:15])
