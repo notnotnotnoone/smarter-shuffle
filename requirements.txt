@@ -1,0 +1,10 @@
+spotipy
+ytmusicapi
+requests
+numpy
+pytest
+umap-learn
+# Optional audio-embedding stack (deterministic stub used if missing):
+# torch
+# transformers
+# librosa
