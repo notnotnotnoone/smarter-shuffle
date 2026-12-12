@@ -51,6 +51,16 @@ Then epsilon-greedy: 80% top scores, 20% wildcard outside cluster.
 60-sec survival rate + explicit likes.
 Baseline: run Smart Shuffle 2 days, then beat it. No vibes-only copium.
 
+## Explainability (zero-LLM, in-Spotify hack)
+No LLM. Every queued track saves a receipt already computed for ranking:
+`reason: {top_pos_track, yt_source_track, scores, wildcard_bool}`.
+
+Display hack: `PUT /playlists/{AI Queue}` description (300-char limit, visible
+inside normal Spotify app when you open the playlist). Example:
+`Last: X — replayed Y pushed me here (0.87). YT after Z.`
+Full receipts stay in `store.db` + `galaxy.json` for hover tooltips in galaxy.
+Optional OS toast on inject (outside Spotify, zero-friction).
+
 ## Galaxy leash
 Python dumps 200 liked songs -> UMAP -> `galaxy.json` `{id, x,y,z}`.
 Three.js reads that file only. Live taste-dot later.
