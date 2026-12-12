@@ -4,11 +4,18 @@ def test_cache_hit():
     assert _cache_get("x тун") == [0.1, 0.2]
 
 
-def test_embed_preview_returns_128d_zeros():
+def test_embed_preview_missing_file_returns_none():
     from embed import embed_preview
-    v = embed_preview("whatever.mp3")
+    assert embed_preview("whatever-missing.mp3") is None
+
+
+def test_embed_preview_real_file_returns_128d(tmp_path):
+    from embed import embed_preview
+    p = tmp_path / "clip.mp3"
+    p.write_bytes(b"fake-audio-bytes-123")
+    v = embed_preview(str(p))
     assert isinstance(v, list) and len(v) == 128
-    assert all(x == 0.0 for x in v)
+    assert any(x != 0.0 for x in v)
 
 
 def test_get_vector_cache_avoids_network(monkeypatch):
