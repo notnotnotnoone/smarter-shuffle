@@ -1,34 +1,64 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { hueToken } from "../lib/tokens";
-import { orbitPose, orbitRadius } from "../lib/orbit";
+import { planetPosition, spinSpeed } from "../lib/orbit";
+import { useGalaxy } from "./galaxyContext";
 import type { GalaxySystem, GalaxyTrack } from "../types/galaxy";
 
-export const starRadius = (sys: GalaxySystem) => 0.34 + sys.size * 0.09;
+export const starRadius = (sys: GalaxySystem) => 0.3 + sys.size * 0.07;
 
-/** Orbit hairline for one planet: the same tilted circle planetPosition walks. */
-function orbitPoints(track: GalaxyTrack, sys: GalaxySystem): THREE.Vector3[] {
-  const r = orbitRadius(track.orbit_r, sys.size);
-  const pose = orbitPose(track.id);
-  const pts: THREE.Vector3[] = [];
-  const e = new THREE.Euler(pose.tiltX, 0, pose.tiltZ, "XYZ");
-  for (let i = 0; i <= 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r).applyEuler(e).add(new THREE.Vector3(sys.x, sys.y, sys.z)));
-  }
-  return pts;
-}
+/** Each planet draws a short fading arc of where it has just been (how far it turns in TRAIL_RAD). */
+const TRAIL_RAD = 0.55;
+const TRAIL_SEGS = 10;
 
-/** All of a system's orbit hairlines in one LineSegments geometry (one draw call). */
-function orbitGeometry(planets: GalaxyTrack[], sys: GalaxySystem): THREE.BufferGeometry {
-  const verts: number[] = [];
-  for (const t of planets) {
-    const pts = orbitPoints(t, sys);
-    for (let i = 0; i < pts.length - 1; i++) verts.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  return g;
+/** Faint motion trails for one system's planets: one LineSegments, updated in place each frame. */
+function Trails({ sys, planets, color }: { sys: GalaxySystem; planets: GalaxyTrack[]; color: string }) {
+  const { time } = useGalaxy();
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const n = planets.length * TRAIL_SEGS * 2;
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    // fade from the planet (bright) to the tail (dark)
+    const col = new Float32Array(n * 3);
+    const base = new THREE.Color(color);
+    for (let p = 0; p < planets.length; p++)
+      for (let s = 0; s < TRAIL_SEGS; s++)
+        for (let e = 0; e < 2; e++) {
+          const k = 1 - (s + e) / TRAIL_SEGS;
+          const i = ((p * TRAIL_SEGS + s) * 2 + e) * 3;
+          col[i] = base.r * k;
+          col[i + 1] = base.g * k;
+          col[i + 2] = base.b * k;
+        }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return g;
+  }, [planets, color]);
+  useEffect(() => () => geo.dispose(), [geo]);
+
+  useFrame(() => {
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    const t = time.current;
+    let i = 0;
+    for (const p of planets) {
+      const dt = TRAIL_RAD / spinSpeed(p.orbit_r) / TRAIL_SEGS;
+      let prev = planetPosition(p, sys, t);
+      for (let s = 0; s < TRAIL_SEGS; s++) {
+        const next = planetPosition(p, sys, t - (s + 1) * dt);
+        arr[i++] = prev[0]; arr[i++] = prev[1]; arr[i++] = prev[2];
+        arr[i++] = next[0]; arr[i++] = next[1]; arr[i++] = next[2];
+        prev = next;
+      }
+    }
+    pos.needsUpdate = true;
+  });
+
+  return (
+    <lineSegments geometry={geo} frustumCulled={false}>
+      <lineBasicMaterial vertexColors transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} />
+    </lineSegments>
+  );
 }
 
 interface Props {
@@ -40,44 +70,33 @@ interface Props {
 }
 
 export function Systems({ systems, planetsBySystem, onSystemClick, routeMode, showOrbits }: Props) {
-  const rings = useMemo(
-    () =>
-      systems.map((sys) => ({
-        sys,
-        color: hueToken(sys.hue_index),
-        rings: orbitGeometry(planetsBySystem.get(sys.id) ?? [], sys),
-      })),
-    [systems, planetsBySystem],
-  );
-
   return (
     <group>
-      {rings.map(({ sys, color, rings: geo }) => (
-        <group key={sys.id}>
-          <mesh
-            position={[sys.x, sys.y, sys.z]}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSystemClick(sys.id);
-            }}
-            onPointerOver={() => (document.body.style.cursor = "pointer")}
-            onPointerOut={() => (document.body.style.cursor = "")}
-          >
-            <sphereGeometry args={[starRadius(sys), 32, 32]} />
-            <meshBasicMaterial color={new THREE.Color(color).multiplyScalar(2.2)} toneMapped={false} />
-          </mesh>
-          {/* soft halo so a star reads as a light source even without bloom */}
-          <mesh position={[sys.x, sys.y, sys.z]}>
-            <sphereGeometry args={[starRadius(sys) * 2.4, 24, 24]} />
-            <meshBasicMaterial color={color} transparent opacity={routeMode ? 0.16 : 0.07} depthWrite={false} />
-          </mesh>
-          {showOrbits && (
-            <lineSegments geometry={geo}>
-              <lineBasicMaterial color={color} transparent opacity={0.16} depthWrite={false} />
-            </lineSegments>
-          )}
-        </group>
-      ))}
+      {systems.map((sys) => {
+        const color = hueToken(sys.hue_index);
+        return (
+          <group key={sys.id}>
+            <mesh
+              position={[sys.x, sys.y, sys.z]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSystemClick(sys.id);
+              }}
+              onPointerOver={() => (document.body.style.cursor = "pointer")}
+              onPointerOut={() => (document.body.style.cursor = "")}
+            >
+              <sphereGeometry args={[starRadius(sys), 32, 32]} />
+              <meshBasicMaterial color={new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35)} toneMapped={false} />
+            </mesh>
+            {/* faint halo so a star reads as a light source; brighter while picking a route */}
+            <mesh position={[sys.x, sys.y, sys.z]}>
+              <sphereGeometry args={[starRadius(sys) * 1.8, 24, 24]} />
+              <meshBasicMaterial color={color} transparent opacity={routeMode ? 0.14 : 0.025} depthWrite={false} />
+            </mesh>
+            {showOrbits && <Trails sys={sys} planets={planetsBySystem.get(sys.id) ?? []} color={color} />}
+          </group>
+        );
+      })}
     </group>
   );
 }

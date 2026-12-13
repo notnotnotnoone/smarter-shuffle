@@ -16,6 +16,7 @@ import { CameraRig } from "./CameraRig";
 import { HoverLabel } from "./HoverLabel";
 import { EngineFx, makePlanetScale } from "./EngineFx";
 import { SceneBoundary } from "./SceneBoundary";
+import { Labels } from "./Labels";
 import { RouteLine } from "./RouteLine";
 import "./scene.css";
 
@@ -43,6 +44,7 @@ export function GalaxyScene(props: GalaxySceneProps) {
   const { view, frozen, follow, routeMode, onSystemClick, onHoverTrack, children, pendingRoute = [] } = props;
   const reducedMotion = useReducedMotion();
   const time = useRef(0);
+  const labelLayer = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<GalaxyTrack | null>(null);
   const [focus, setFocus] = useState<{ systemId: number; nonce: number } | null>(null);
   const [quality, setQuality] = useState<"high" | "low">("high");
@@ -119,18 +121,20 @@ export function GalaxyScene(props: GalaxySceneProps) {
             <EngineFx view={view} />
             <RouteLine route={snapshot.route} pending={routeMode ? pendingRoute : []} />
             {children}
+            <Labels layer={labelLayer} systems={galaxy.systems} planetsBySystem={groups.planets} nowPlayingId={snapshot.now_playing?.track_id ?? null} />
             <HoverLabel track={hovered} />
             <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
           </GalaxyContext.Provider>
           <PerformanceMonitor bounds={() => [45, 58]} onDecline={decline} onIncline={incline} flipflops={8} />
           {quality === "high" && (
             <EffectComposer multisampling={4}>
-              <Bloom mipmapBlur resolutionScale={0.5} luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
+              <Bloom mipmapBlur resolutionScale={0.5} luminanceThreshold={0.6} luminanceSmoothing={0.2} intensity={0.6} />
             </EffectComposer>
           )}
           {showStats && <Stats className="fps-stats" />}
         </Canvas>
       </SceneBoundary>
+      <div ref={labelLayer} className="label-layer" aria-hidden />
     </div>
   );
 }

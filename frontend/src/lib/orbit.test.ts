@@ -48,6 +48,33 @@ describe("orbit", () => {
     expect(trackPosition(orphan, systems, 5)).toEqual([1, 2, 3]);
   });
 
+  it("a planet starts in the direction of its raw embedding offset from the star", () => {
+    const t = { ...track("dir", 0.5), x: system.x + 5, y: system.y, z: system.z };
+    const p = planetPosition(t, system, 0);
+    const r = orbitRadius(0.5, system.size);
+    expect(p[0] - system.x).toBeCloseTo(r, 6);
+    expect(p[1] - system.y).toBeCloseTo(0, 6);
+    expect(p[2] - system.z).toBeCloseTo(0, 6);
+  });
+
+  it("neighbouring songs stay neighbours as the cloud turns (lumps persist)", () => {
+    const a = { ...track("n1", 0.7), x: system.x + 1, y: system.y + 0.1, z: system.z };
+    const b = { ...track("n2", 0.7), x: system.x + 1, y: system.y, z: system.z + 0.1 };
+    const gap = (time: number) => {
+      const pa = planetPosition(a, system, time);
+      const pb = planetPosition(b, system, time);
+      return Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
+    };
+    expect(gap(600)).toBeCloseTo(gap(0), 6);
+  });
+
+  it("a planet with no offset from the star still gets a finite position", () => {
+    const t = { ...track("zero", 0.4), x: system.x, y: system.y, z: system.z };
+    const p = planetPosition(t, system, 9);
+    expect(p.every((v) => Number.isFinite(v))).toBe(true);
+    expect(dist(p)).toBeCloseTo(orbitRadius(0.4, system.size), 6);
+  });
+
   it("hashUnit stays in [0,1)", () => {
     for (let i = 0; i < 1000; i++) {
       const v = hashUnit(`id-${i}`, i % 4);

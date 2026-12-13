@@ -6,7 +6,7 @@ import { trackPosition } from "../lib/orbit";
 import { useGalaxy } from "./galaxyContext";
 import type { GalaxySystem, GalaxyTrack } from "../types/galaxy";
 
-export const PLANET_SIZE = 0.16;
+export const PLANET_SIZE = 0.12;
 
 interface Props {
   system: GalaxySystem;
@@ -23,7 +23,7 @@ const dummy = new THREE.Object3D();
 export function Planets({ system, planets, onHover, scaleOf, dimmed }: Props) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const { systems, time } = useGalaxy();
-  const color = useMemo(() => new THREE.Color(hueToken(system.hue_index)).multiplyScalar(1.25), [system.hue_index]);
+  const color = useMemo(() => new THREE.Color(hueToken(system.hue_index)), [system.hue_index]);
   const faint = useMemo(() => color.clone().multiplyScalar(0.22), [color]);
 
   useLayoutEffect(() => {

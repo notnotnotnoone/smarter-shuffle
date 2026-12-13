@@ -50,26 +50,51 @@ export function trackPosition(
   return planetPosition(track, sys, tSec);
 }
 
-/** World position of a planet at time tSec: a circle of orbitRadius in a tilted plane around the system center. */
+/** Spin axis of a system's cloud: mostly upright, tilted per system so systems don't all turn alike. */
+export function systemAxis(sys: GalaxySystem): [number, number, number] {
+  const tilt = hashUnit(`sys-${sys.id}`, 1) * 0.6;
+  const yaw = hashUnit(`sys-${sys.id}`, 2) * Math.PI * 2;
+  return [Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)];
+}
+
+/** Angular speed (rad/s) of a song around its star: inner songs turn a little faster (gentle shear). */
+export function spinSpeed(orbit_r: number): number {
+  return 0.04 + 0.05 * (1 - clamp01(orbit_r));
+}
+
+/** Unit direction from the star to the song in the raw embedding projection (hash fallback if they coincide). */
+function offsetDir(track: GalaxyTrack, system: GalaxySystem): [number, number, number] {
+  let dx = track.x - system.x;
+  let dy = track.y - system.y;
+  let dz = track.z - system.z;
+  let len = Math.hypot(dx, dy, dz);
+  if (!(len > 1e-9)) {
+    const u = hashUnit(track.id, 5) * 2 - 1;
+    const phi = hashUnit(track.id, 6) * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    [dx, dy, dz, len] = [s * Math.cos(phi), u, s * Math.sin(phi), 1];
+  }
+  return [dx / len, dy / len, dz / len];
+}
+
+/** World position of a planet at time tSec. It starts where the embedding puts it (direction from the star,
+ *  at orbitRadius) and the whole cloud turns around the system's axis, so lumps, gaps and outliers persist
+ *  and the distance to the star never changes. */
 export function planetPosition(
   track: GalaxyTrack,
   system: GalaxySystem,
   tSec: number,
 ): [number, number, number] {
   const r = orbitRadius(track.orbit_r, system.size);
-  const pose = orbitPose(track.id);
-  const a = pose.phase + (pose.speed / Math.sqrt(Math.max(r, 0.1))) * tSec;
-  // point on the XZ circle
-  let x = Math.cos(a) * r;
-  let y = 0;
-  let z = Math.sin(a) * r;
-  // tilt around X
-  const cx = Math.cos(pose.tiltX);
-  const sx = Math.sin(pose.tiltX);
-  [y, z] = [y * cx - z * sx, y * sx + z * cx];
-  // tilt around Z
-  const cz = Math.cos(pose.tiltZ);
-  const sz = Math.sin(pose.tiltZ);
-  [x, y] = [x * cz - y * sz, x * sz + y * cz];
-  return [system.x + x, system.y + y, system.z + z];
+  const [vx, vy, vz] = offsetDir(track, system);
+  const [kx, ky, kz] = systemAxis(system);
+  const a = spinSpeed(track.orbit_r) * tSec;
+  // Rodrigues rotation of v around k by a
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dot = kx * vx + ky * vy + kz * vz;
+  const x = vx * c + (ky * vz - kz * vy) * s + kx * dot * (1 - c);
+  const y = vy * c + (kz * vx - kx * vz) * s + ky * dot * (1 - c);
+  const z = vz * c + (kx * vy - ky * vx) * s + kz * dot * (1 - c);
+  return [system.x + x * r, system.y + y * r, system.z + z * r];
 }

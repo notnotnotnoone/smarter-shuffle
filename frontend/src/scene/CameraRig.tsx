@@ -11,6 +11,9 @@ interface Props {
 }
 
 /** Orbit/zoom/pan camera; flies to a clicked system, or to the now-playing song's system when following. */
+/** How far the camera sits from a system it flies to: close enough to read its songs. */
+export const flyDistance = (size: number) => 2.5 + size * 2.3;
+
 export function CameraRig({ focus, follow, followTrackId }: Props) {
   const ref = useRef<CameraControls>(null);
   const { systems, tracks, time, reducedMotion } = useGalaxy();
@@ -18,7 +21,7 @@ export function CameraRig({ focus, follow, followTrackId }: Props) {
   const flyToPoint = (x: number, y: number, z: number, size: number) => {
     const c = ref.current;
     if (!c) return;
-    const d = 6 + size * 3.2;
+    const d = flyDistance(size);
     void c.setLookAt(x + d * 0.35, y + d * 0.45, z + d, x, y, z, !reducedMotion);
   };
 

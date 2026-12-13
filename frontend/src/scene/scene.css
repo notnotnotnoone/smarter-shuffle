@@ -32,3 +32,39 @@
 
 /* ?stats readout, kept clear of the top bar */
 .fps-stats { top: auto !important; bottom: 0 !important; left: 50% !important; }
+
+/* songs at a glance: star names always, planet names when zoomed into a system (positioned by Labels.tsx) */
+.label-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.label-layer > div { position: absolute; top: 0; left: 0; will-change: transform; }
+.star-label {
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--space), 0 0 2px var(--space);
+}
+.star-label > div {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  translate: -50% 0;
+}
+.star-label__title { font: 600 12px / 1.2 var(--font-sans); color: var(--ink); }
+.star-label__artist { font-size: 10px; color: var(--ink-faint); }
+.star-label.is-zoomed .star-label__title { font-size: 14px; }
+
+.planet-label > div {
+  translate: 8px -50%;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 10px / 1.2 var(--font-sans);
+  color: var(--ink-soft);
+  opacity: 0.85;
+  text-shadow: 0 0 4px var(--space), 0 0 2px var(--space);
+}
+.planet-label--live > div { color: var(--accent-live); opacity: 1; font-weight: 700; max-width: 26ch; }

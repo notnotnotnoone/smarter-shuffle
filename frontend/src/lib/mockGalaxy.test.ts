@@ -70,4 +70,49 @@ describe("generateMockGalaxy", () => {
     expect(titles.some((t) => /[぀-ヿ一-鿿]/.test(t))).toBe(true);
     expect(titles.some((t) => /\p{Extended_Pictographic}/u.test(t))).toBe(true);
   });
+
+  describe("looks like real embeddings", () => {
+    const big = normal.systems.filter((sys) => normal.tracks.filter((t) => t.system_id === sys.id && t.role !== "comet").length >= 20);
+    const offsets = (sysId: number) => {
+      const sys = normal.systems.find((s) => s.id === sysId)!;
+      return normal.tracks
+        .filter((t) => t.system_id === sysId && (t.role === "planet" || t.role === "belt"))
+        .map((t) => ({ t, v: [t.x - sys.x, t.y - sys.y, t.z - sys.z] as const }));
+    };
+
+    it("orbit_r is the song's raw distance from the star, normalized", () => {
+      for (const sys of big) {
+        const o = offsets(sys.id);
+        const max = Math.max(...o.map(({ v }) => Math.hypot(...v)));
+        for (const { t, v } of o) expect(t.orbit_r).toBeCloseTo(Math.hypot(...v) / max, 6);
+      }
+    });
+
+    it("clusters are lopsided, not even shells around the star", () => {
+      const lopsided = big.filter((sys) => {
+        const o = offsets(sys.id);
+        const sum = [0, 0, 0];
+        for (const { v } of o) {
+          const len = Math.hypot(...v);
+          for (let k = 0; k < 3; k++) sum[k] += v[k] / len;
+        }
+        return Math.hypot(...sum) / o.length > 0.15; // mean direction clearly non-zero
+      });
+      expect(lopsided.length).toBeGreaterThanOrEqual(Math.ceil(big.length / 2));
+    });
+
+    it("most songs sit well inside, with a few far outliers", () => {
+      for (const sys of big) {
+        const rs = offsets(sys.id).map(({ t }) => t.orbit_r).sort((a, b) => a - b);
+        expect(rs[Math.floor(rs.length / 2)]).toBeLessThan(0.6);
+        expect(rs[rs.length - 1]).toBe(1);
+      }
+    });
+
+    it("titles are real-looking, not generated word pairs", () => {
+      const planets = normal.tracks.filter((t) => t.role === "planet");
+      const unique = new Set(planets.map((t) => `${t.title}|${t.artist}`));
+      expect(unique.size).toBe(planets.length);
+    });
+  });
 });
