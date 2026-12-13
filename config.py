@@ -50,11 +50,25 @@ class RerankWeights:
 
 
 @dataclass
+class DiscoveryConfig:
+    pool_size_near: int = 10
+    pool_size_mid: int = 6
+    pool_size_far: int = 4
+    pool_size_old: int = 8
+    reach: float = 0.3   # chance a new pick jumps farther out
+    blend: float = 0.33  # chance a pick is a song you already have
+    use_ytmusic: bool = True
+    use_lastfm: bool = True
+    use_deezer: bool = True
+
+
+@dataclass
 class AppConfig:
     runtime: str = "local"  # "local" | "modal"
     pipeline: PipelineConfig = field(default_factory=PipelineConfig)
     modal: ModalConfig = field(default_factory=ModalConfig)
     weights: RerankWeights = field(default_factory=RerankWeights)
+    discovery: DiscoveryConfig = field(default_factory=DiscoveryConfig)
 
     @property
     def needs_gpu(self) -> bool:
@@ -155,4 +169,12 @@ def load_config(path: str = "config.yaml") -> AppConfig:
         novelty=float(w_raw.get("novelty", 0.10)),
     )
 
-    return AppConfig(runtime=runtime, pipeline=pipeline, modal=modal, weights=weights)
+    d_raw = data.get("discovery") or {}
+    base = DiscoveryConfig()
+    discovery = DiscoveryConfig(**{
+        name: type(default)(d_raw.get(name, default))
+        for name, default in vars(base).items()
+    })
+
+    return AppConfig(runtime=runtime, pipeline=pipeline, modal=modal, weights=weights,
+                     discovery=discovery)

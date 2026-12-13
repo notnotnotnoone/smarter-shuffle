@@ -24,6 +24,21 @@ def init_db(path: str):
         "name TEXT PRIMARY KEY, axis_vec TEXT NOT NULL, "
         "pos_seeds TEXT, neg_seeds TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
     )
+    con.execute("CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT)")
+    con.commit()
+    con.close()
+
+
+def get_setting(path: str, name: str) -> str | None:
+    con = sqlite3.connect(path)
+    row = con.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+    con.close()
+    return row[0] if row else None
+
+
+def set_setting(path: str, name: str, value: str) -> None:
+    con = sqlite3.connect(path)
+    con.execute("INSERT OR REPLACE INTO settings(name, value) VALUES(?,?)", (name, value))
     con.commit()
     con.close()
 

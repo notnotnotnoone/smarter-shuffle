@@ -28,3 +28,14 @@ weights:
   vibe_axis: 0.20
   yt_rank: 0.15
   novelty: 0.10
+
+discovery:
+  reach: 0.3            # 0 = stay close, 1 = always jump farther out
+  blend: 0.33           # share of picks that are songs you already have
+  pool_size_near: 10
+  pool_size_mid: 6
+  pool_size_far: 4
+  pool_size_old: 8
+  use_ytmusic: true
+  use_lastfm: true
+  use_deezer: true
