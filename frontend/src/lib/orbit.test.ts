@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hashUnit } from "./hash";
-import { orbitPose, orbitRadius, planetPosition } from "./orbit";
+import { orbitPose, orbitRadius, planetPosition, trackPosition } from "./orbit";
 import type { GalaxySystem, GalaxyTrack } from "../types/galaxy";
 
 const system: GalaxySystem = {
@@ -30,6 +30,22 @@ describe("orbit", () => {
   it("pose is stable per id and differs across ids", () => {
     expect(orbitPose("a")).toEqual(orbitPose("a"));
     expect(orbitPose("a").phase).not.toBe(orbitPose("b").phase);
+  });
+
+  it("trackPosition puts stars at the center and comets between their systems", () => {
+    const other: GalaxySystem = { ...system, id: 1, x: -7, y: 4, z: 1 };
+    const systems = new Map([[0, system], [1, other]]);
+    const star = { ...track("s", 0), role: "star" as const };
+    expect(trackPosition(star, systems, 12)).toEqual([3, -2, 5]);
+    const comet = { ...track("c", 0.5), role: "comet" as const, comet_systems: [0, 1] as [number, number] };
+    for (const time of [0, 4, 40]) {
+      const p = trackPosition(comet, systems, time);
+      // within the bounding box of the two centers (plus a small wobble)
+      expect(p[0]).toBeGreaterThanOrEqual(-7 - 1.01);
+      expect(p[0]).toBeLessThanOrEqual(3 + 1.01);
+    }
+    const orphan = { ...track("o", 0.5), system_id: 99, x: 1, y: 2, z: 3 };
+    expect(trackPosition(orphan, systems, 5)).toEqual([1, 2, 3]);
   });
 
   it("hashUnit stays in [0,1)", () => {

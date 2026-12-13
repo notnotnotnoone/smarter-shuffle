@@ -1,253 +1,90 @@
-/* Studio/0-inspired Frutiger Aero v2 x Teenage Engineering Desktop Hardware tokens */
+/* Song Galaxy design tokens. The only file with raw colours; scene code reads them via readToken(). */
 
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 400; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Doto";
-  src: url("/fonts/doto-latin-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Doto";
-  src: url("/fonts/doto-latin-700-normal.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Doto";
-  src: url("/fonts/doto-latin-900-normal.woff2") format("woff2");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 700; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "Inter Tight";
   src: url("/fonts/inter-tight-latin-700-normal.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Inter Tight";
-  src: url("/fonts/inter-tight-latin-800-normal.woff2") format("woff2");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 700; font-style: normal; font-display: swap;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --paper: #f7fbfd;
-  --grid-line: #e1ecf2;
-  --grid-line-major: #cfdfe8;
-  --plastic: #ffffff;
-  --plastic-edge: #d3e2ea;
-  --ink: #12263a;
-  --ink-soft: #5d7487;
-  --flash: #ffffff;
-  --shadow-soft: rgba(30, 90, 140, 0.22);
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-edge: rgba(18, 38, 58, 0.14);
+  /* space and ink */
+  --space: #05060b;           /* near-black, faintly blue */
+  --space-dust: #1a1f2e;      /* faint starfield */
+  --ink: #e9edf5;
+  --ink-soft: #8d96a9;
+  --ink-faint: #4a5163;
+  --hairline: rgba(233, 237, 245, 0.10);
+  --hairline-strong: rgba(233, 237, 245, 0.22);
+  --panel: rgba(8, 10, 17, 0.78); /* flat, no gradient */
 
-  /* Studio/0 luminous spectrum */
-  --spec-1: #2e7bff;
-  --spec-2: #3ba8ff;
-  --spec-3: #1fd1e8;
-  --spec-4: #18c9a8;
-  --spec-5: #3ed46b;
-  --spec-6: #9be23c;
-  --spec-7: #ffd23f;
-  --spec-8: #ff9f2e;
-  --spec-danger: #f43f5e;
+  /* one hue per system (light is the material) */
+  --hue-0: #5aa9ff;  /* blue */
+  --hue-1: #4fe0c0;  /* teal */
+  --hue-2: #ffb454;  /* amber */
+  --hue-3: #ff7a9c;  /* rose */
+  --hue-4: #b590ff;  /* violet */
+  --hue-5: #a6e35d;  /* lime */
 
+  /* engine signals */
+  --accent-live: #7dffb2;
+  --accent-wild: #ffe066;
+  --accent-reject: #ff4d4d;
+  --accent-pull: #7dffb2;
+  --accent-push: #8d96a9;
+
+  /* type */
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --font-dot: "Doto", "JetBrains Mono", ui-monospace, monospace;
-  --font-num: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-label: 0.6875rem;   /* 11px */
+  --fs-body: 0.8125rem;    /* 13px */
+  --fs-title: 0.9375rem;   /* 15px */
+  --tracking-caps: 0.12em;
 
-  --radius-key: 8px;
-  --radius-card: 16px;
-  --radius-pill: 999px;
-  --cell: 20px;
+  /* spacing / radius */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --radius: 6px;
 
+  /* motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-snap: cubic-bezier(0.2, 0.9, 0.1, 1);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
-html,
-body,
-#root {
+html, body, #root {
   margin: 0;
-  padding: 0;
-  width: 100%;
   height: 100%;
-  overflow: hidden;
-  background-color: var(--paper);
+  background: var(--space);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-body);
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
 
-button,
-input {
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-}
+button { font: inherit; color: inherit; }
 
-/* White plastic hardware card (Studio/0 Panel materiality) */
-.hw-card {
-  background: var(--plastic);
-  border: 1px solid var(--plastic-edge);
-  border-radius: var(--radius-card);
-  box-shadow:
-    inset 0 1px 0 var(--flash),
-    0 14px 30px -14px var(--shadow-soft),
-    0 2px 6px -2px color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-/* Frosted glass pill / floating deck */
-.hw-glass {
-  background: color-mix(in srgb, var(--plastic) 82%, var(--paper));
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid var(--plastic-edge);
-  border-radius: var(--radius-card);
-  box-shadow:
-    inset 0 1px 0 var(--flash),
-    0 16px 32px -16px var(--shadow-soft),
-    0 2px 6px -2px color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-/* Recessed deep-ink instrument screen */
-.hw-screen {
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--spec-1));
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.45),
-    0 1px 0 var(--flash);
-}
-
-/* Studio/0 Tactile Hardware Keycap */
-.hw-key {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 5px 0 12px;
-  border: 1px solid var(--plastic-edge);
-  border-radius: var(--radius-key);
-  background: var(--plastic);
-  color: var(--ink);
-  font: 700 11px/1 var(--font-dot);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 var(--flash),
-    0 2px 0 var(--plastic-edge),
-    0 6px 12px -4px var(--shadow-soft);
-  transition: transform 90ms var(--ease-snap), box-shadow 90ms var(--ease-snap), background 120ms ease;
-}
-
-.hw-key:hover {
-  background: var(--paper);
-}
-
-.hw-key:active,
-.hw-key.is-active {
-  transform: translateY(2px) scale(0.985);
-  box-shadow:
-    0 0 0 var(--plastic-edge),
-    0 1px 3px var(--shadow-soft);
-}
-
-.hw-key.is-active {
-  background: color-mix(in srgb, var(--kc, var(--spec-8)) 14%, var(--plastic));
-  border-color: color-mix(in srgb, var(--kc, var(--spec-8)) 55%, var(--plastic-edge));
-}
-
-.hw-key .cap {
+.no-webgl {
+  position: fixed;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--kc, var(--spec-1));
-  color: var(--paper);
-  font: 700 11px/1 var(--font-mono);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ink) 24%, transparent);
-  transition: transform 90ms var(--ease-snap);
-}
-
-.hw-key:active .cap {
-  transform: scale(0.86);
-}
-
-.hw-key:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.hw-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font: 700 10px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background: color-mix(in srgb, var(--chip-c, var(--spec-1)) 16%, var(--paper));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip-c, var(--spec-1)) 40%, transparent);
-  color: var(--ink);
-}
-
-.hw-input {
-  width: 100%;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-key);
-  background: var(--paper);
-  border: 1px solid var(--plastic-edge);
-  color: var(--ink);
-  font: 400 11px/1 var(--font-mono);
-  outline: none;
-  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ink) 6%, transparent);
-}
-
-.hw-input:focus {
-  border-color: var(--spec-1);
-}
-
-.doto-hero {
-  font-family: var(--font-dot);
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  margin: 0;
+  color: var(--ink-soft);
 }

@@ -27,6 +27,29 @@ export function orbitPose(trackId: string): OrbitPose {
   };
 }
 
+/** World position of any track: stars at their system center, comets drifting between two systems,
+ *  planets and belt on orbits; tracks without a known system keep their raw projection. */
+export function trackPosition(
+  track: GalaxyTrack,
+  systems: Map<number, GalaxySystem>,
+  tSec: number,
+): [number, number, number] {
+  if (track.role === "comet" && track.comet_systems) {
+    const a = systems.get(track.comet_systems[0]);
+    const b = systems.get(track.comet_systems[1]);
+    if (a && b) {
+      const pose = orbitPose(track.id);
+      const k = (Math.sin(pose.phase + tSec * pose.speed * 0.35) + 1) / 2;
+      const w = Math.sin(pose.phase * 3 + tSec * 0.5); // small wobble, at most 1 unit
+      return [a.x + (b.x - a.x) * k + w * pose.tiltX * 2, a.y + (b.y - a.y) * k + w * 0.5, a.z + (b.z - a.z) * k + w * pose.tiltZ * 2];
+    }
+  }
+  const sys = systems.get(track.system_id);
+  if (!sys) return [track.x, track.y, track.z];
+  if (track.role === "star") return [sys.x, sys.y, sys.z];
+  return planetPosition(track, sys, tSec);
+}
+
 /** World position of a planet at time tSec: a circle of orbitRadius in a tilted plane around the system center. */
 export function planetPosition(
   track: GalaxyTrack,

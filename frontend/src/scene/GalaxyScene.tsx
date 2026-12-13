@@ -1,0 +1,125 @@
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { AdaptiveDpr, PerformanceMonitor, Stars, Stats } from "@react-three/drei";
+import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { readToken } from "../lib/tokens";
+import { hasWebGL } from "../lib/webgl";
+import { useReducedMotion } from "../hooks/useReducedMotion";
+import type { EngineView } from "../lib/engineView";
+import type { GalaxyTrack } from "../types/galaxy";
+import { GalaxyContext, type GalaxyIndex } from "./galaxyContext";
+import { Systems } from "./Systems";
+import { Planets } from "./Planets";
+import { Belt } from "./Belt";
+import { Comets } from "./Comets";
+import { CameraRig } from "./CameraRig";
+import { HoverLabel } from "./HoverLabel";
+import "./scene.css";
+
+export interface GalaxySceneProps {
+  view: EngineView;
+  frozen: boolean;
+  follow: boolean;
+  routeMode: boolean;
+  onSystemClick: (id: number) => void;
+  onHoverTrack?: (t: GalaxyTrack | null) => void;
+  /** Extra scene children (engine effects, route line). */
+  children?: ReactNode;
+  planetScale?: (id: string) => number;
+}
+
+/** Advances simulation time unless frozen (reconnecting) — frozen means motion stops, not the render loop. */
+function SimClock({ time, frozen }: { time: React.MutableRefObject<number>; frozen: boolean }) {
+  useFrame((_, dt) => {
+    if (!frozen) time.current += Math.min(dt, 0.1);
+  });
+  return null;
+}
+
+export function GalaxyScene(props: GalaxySceneProps) {
+  const { view, frozen, follow, routeMode, onSystemClick, onHoverTrack, children, planetScale } = props;
+  const reducedMotion = useReducedMotion();
+  const time = useRef(0);
+  const [hovered, setHovered] = useState<GalaxyTrack | null>(null);
+  const [focus, setFocus] = useState<{ systemId: number; nonce: number } | null>(null);
+  const [quality, setQuality] = useState<"high" | "low">("high");
+  const webgl = useMemo(() => hasWebGL(), []);
+  const showStats = useMemo(() => new URLSearchParams(window.location.search).has("stats"), []);
+
+  const { galaxy, snapshot } = view;
+  const index: GalaxyIndex = useMemo(
+    () => ({
+      tracks: new Map(galaxy.tracks.map((t) => [t.id, t])),
+      systems: new Map(galaxy.systems.map((s) => [s.id, s])),
+      time,
+      reducedMotion,
+    }),
+    [galaxy, reducedMotion],
+  );
+  const groups = useMemo(() => {
+    const planets = new Map<number, GalaxyTrack[]>();
+    const belts = new Map<number, GalaxyTrack[]>();
+    const comets: GalaxyTrack[] = [];
+    for (const t of galaxy.tracks) {
+      if (t.role === "comet") comets.push(t);
+      else if (t.role === "planet") planets.set(t.system_id, [...(planets.get(t.system_id) ?? []), t]);
+      else if (t.role === "belt") belts.set(t.system_id, [...(belts.get(t.system_id) ?? []), t]);
+    }
+    return { planets, belts, comets };
+  }, [galaxy.tracks]);
+  const dimmed = useMemo(() => new Set(snapshot.blacklist), [snapshot.blacklist]);
+
+  if (!webgl) return <p className="no-webgl">This needs WebGL to draw the galaxy.</p>;
+
+  const hover = (t: GalaxyTrack | null) => {
+    setHovered(t);
+    onHoverTrack?.(t);
+  };
+  const clickSystem = (id: number) => {
+    if (!routeMode) setFocus({ systemId: id, nonce: Date.now() });
+    onSystemClick(id);
+  };
+
+  return (
+    <div className="galaxy-canvas">
+      <Canvas camera={{ position: [0, 16, 38], fov: 50, near: 0.1, far: 600 }} dpr={[1, 2]} gl={{ antialias: true }}>
+        <color attach="background" args={[readToken("--space")]} />
+        <GalaxyContext.Provider value={index}>
+          <SimClock time={time} frozen={frozen} />
+          <Stars radius={180} depth={80} count={2500} factor={3} saturation={0} fade speed={reducedMotion ? 0 : 0.3} />
+          <Systems
+            systems={galaxy.systems}
+            planetsBySystem={groups.planets}
+            onSystemClick={clickSystem}
+            routeMode={routeMode}
+            showOrbits={quality === "high"}
+          />
+          {galaxy.systems.map((sys) => (
+            <Planets
+              key={sys.id}
+              system={sys}
+              planets={groups.planets.get(sys.id) ?? []}
+              onHover={hover}
+              dimmed={dimmed}
+              scaleOf={planetScale}
+            />
+          ))}
+          {quality === "high" &&
+            galaxy.systems.map((sys) => <Belt key={sys.id} system={sys} tracks={groups.belts.get(sys.id) ?? []} />)}
+          <Comets comets={groups.comets} onHover={hover} />
+          {children}
+          <HoverLabel track={hovered} />
+          <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
+        </GalaxyContext.Provider>
+        <PerformanceMonitor onDecline={() => setQuality("low")} />
+        <AdaptiveDpr pixelated={false} />
+        {quality === "high" && (
+          <EffectComposer>
+            <Bloom mipmapBlur luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
+          </EffectComposer>
+        )}
+        {showStats && <Stats />}
+      </Canvas>
+    </div>
+  );
+}
