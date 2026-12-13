@@ -192,12 +192,8 @@ def run_active_poller():
         log.warning("SEED_PLAYLIST_ID not set; exiting active poller.")
         return
 
-    try:
-        items = (sp.playlist_items(seed_id, limit=50) or {}).get("items", [])
-        og = [it["track"]["id"] for it in items
-              if isinstance(it, dict) and it.get("track") and it["track"].get("id")]
-    except Exception:
-        og = []
+    known = main_mod.known_songs(sp, seed_id)
+    og = known["seed_ids"][:50]
 
     meta = main_mod._meta_fn(sp)
     worker = AudioExtractorWorker()
@@ -227,7 +223,7 @@ def run_active_poller():
     def queue_fn(prev_id, reward):
         seeds = main_mod.select_seeds(prev_id, reward, DB_PATH, og)
         reason = pipe_mod.queue_next(
-            sp, DB_PATH, seeds, og, meta, extract_fn=remote_extract
+            sp, DB_PATH, seeds, og, meta, extract_fn=remote_extract, known=known
         )
         volume.commit()
         return reason

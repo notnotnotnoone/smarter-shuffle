@@ -6,6 +6,8 @@ failure falls back to the dumb top candidate immediately. No LLM.
 """
 
 import logging
+import re
+
 import spotify_map
 
 log = logging.getLogger(__name__)
@@ -13,8 +15,19 @@ log = logging.getLogger(__name__)
 ZERO = [0.0] * 128
 
 
-def _norm_key(title: str, artist: str) -> tuple[str, str]:
-    return (title or "").strip().lower(), (artist or "").strip().lower()
+_VERSION = r"remaster(ed)?|live|edit|version|mix|acoustic|demo|mono|stereo"
+
+
+def song_key(title: str, artist: str) -> tuple[str, str]:
+    """Same song, same key: ignores "(Official Video)", "- Remastered" and the like."""
+    t = (title or "").lower()
+    t = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", t)
+    t = re.sub(rf"\s-\s[^-]*\b({_VERSION})\b.*$", " ", t)
+    t = " ".join(t.split()) or (title or "").strip().lower()
+    return t, (artist or "").strip().lower()
+
+
+_norm_key = song_key
 
 
 def _get_cached_features(
@@ -283,8 +296,11 @@ def _default_cand_fn(seed_ids, meta_fn):
 def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                cand_fn=None, desc_fn=None, playlist_id=None,
                extract_fn=None, vibe_sliders=None,
-               on_decision=None, target_fn=None):
+               on_decision=None, target_fn=None, known=None):
     """Full queue step. Returns reason dict or None. Never raises.
+
+    Only queues songs you don't have: known is {"ids", "songs"} from your
+    library (see main.known_songs), plus everything in the play history.
 
     cand_fn(seed_ids) -> cands injectable (default: ytmusic bridge).
     desc_fn(text) injectable; default writes via
@@ -333,11 +349,21 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
             if t:
                 seen_tracks.add((t, a))
 
-        filtered = [
-            c for c in cands
-            if _norm_key(c.get("title", ""), c.get("artist", "")) not in seen_tracks
-        ]
-        pool = filtered if filtered else cands
+        known = known if known is not None else {"ids": set(), "songs": set()}
+        try:
+            heard_ids = {p.get("track_id") for p in store.get_all(db_path)}
+        except Exception:
+            heard_ids = set()
+
+        def is_known(title, artist, tid=None):
+            key = song_key(title, artist)
+            return (tid in known["ids"] or tid in heard_ids
+                    or key in known["songs"] or key in seen_tracks)
+
+        pool = [c for c in cands if not is_known(c.get("title", ""), c.get("artist", ""))]
+        if not pool:
+            log.info("No new songs among %d candidates, so nothing was queued.", len(cands))
+            return None
 
         yt_source_meta = _resolve_meta(seed_list[0], meta_fn) if seed_list else None
         cur_features = None
@@ -390,15 +416,30 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                 0.0,
             )
 
-        mapped = spotify_map.map_to_spotify(sp, pick.get("title", ""), pick.get("artist", ""))
+        # Spotify's match can be a song you already have, so fall through the ranking.
+        others = sorted((c for c in (scored or pool) if c.get("yt_id") != pick.get("yt_id")),
+                        key=lambda c: c.get("score", 0), reverse=True)
+        mapped = None
+        for cand in [pick, *others][:10]:
+            found = spotify_map.map_to_spotify(sp, cand.get("title", ""), cand.get("artist", ""))
+            if found and not is_known(found.get("title", ""), found.get("artist", ""), found.get("id")):
+                mapped = found
+                if cand is not pick:
+                    pick = cand
+                    reason = {**reason, "track": cand.get("title"), "wildcard": False,
+                              "score": round(cand.get("score", 0.0), 3)}
+                break
         if mapped is None:
-            log.warning("Could not map candidate to Spotify: %s - %s", pick.get("artist"), pick.get("title"))
+            log.info("No new Spotify match for the top candidates, so nothing was queued.")
             return None
         try:
             sp.add_to_queue(mapped["uri"])
         except Exception as exc:
             log.warning("sp.add_to_queue failed for %s: %s", mapped["uri"], exc)
             return None
+        # Don't queue it again before it has played.
+        known["ids"].add(mapped.get("id"))
+        known["songs"].add(song_key(mapped.get("title", ""), mapped.get("artist", "")))
 
         if on_decision is not None:
             try:

@@ -70,6 +70,38 @@ def _meta_fn(sp):
     return meta
 
 
+def known_songs(sp, seed_playlist_id: str) -> dict:
+    """Everything you already have: the whole seed playlist and all Liked Songs.
+
+    Raises if either can't be read, because without them "new" means nothing.
+    """
+    from pipeline import song_key
+
+    ids, songs, seed_ids = set(), set(), []
+    for fetch, is_seed in (
+        (lambda o: sp.playlist_items(seed_playlist_id, limit=50, offset=o), True),
+        (lambda o: sp.current_user_saved_tracks(limit=50, offset=o), False),
+    ):
+        offset = 0
+        while True:
+            res = fetch(offset) or {}
+            items = res.get("items") or []
+            for item in items:
+                track = item.get("track") if isinstance(item, dict) else None
+                if not track or not track.get("id"):
+                    continue
+                artists = track.get("artists") or []
+                ids.add(track["id"])
+                songs.add(song_key(track.get("name", ""),
+                                   artists[0].get("name", "") if artists else ""))
+                if is_seed:
+                    seed_ids.append(track["id"])
+            offset += len(items)
+            if not items or not res.get("next"):
+                break
+    return {"ids": ids, "songs": songs, "seed_ids": seed_ids}
+
+
 def select_seeds(prev_id: str, reward: float, db_path: str, og: list[str]) -> list[str]:
     """Pick up to 3 Spotify seed IDs for candidate discovery.
 
@@ -116,19 +148,16 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     sp = build_spotify()
     if sp is None:
         raise RuntimeError("spotipy missing or Spotify env not configured")
-    try:
-        items = (sp.playlist_items(seed_playlist_id, limit=50) or {}).get("items", [])
-        og = [it["track"]["id"] for it in items
-              if isinstance(it, dict) and it.get("track") and it["track"].get("id")]
-    except Exception as exc:
-        log.warning("Failed to fetch seed playlist items: %s", exc)
-        og = []
+    known = known_songs(sp, seed_playlist_id)
+    og = known["seed_ids"][:50]
+    log.info("%d songs you already have will not be queued", len(known["ids"]))
     meta = _meta_fn(sp)
 
     def queue_fn(prev_id, reward):
         seeds = select_seeds(prev_id, reward, db_path, og)
         return pipeline.queue_next(sp, db_path, seeds, og, meta, extract_fn=extract_fn,
-                                   on_decision=on_decision, target_fn=target_fn)
+                                   on_decision=on_decision, target_fn=target_fn,
+                                   known=known)
 
     def desc_fn(reason):
         try:
