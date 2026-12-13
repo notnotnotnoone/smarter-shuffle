@@ -146,6 +146,7 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     import explain
     import pipeline
     import pool
+    import remote_discord
     import store
     from config import load_config
     from controls import Controls
@@ -201,9 +202,19 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
         if on_tick is not None:
             on_tick(playback)
 
+    def status():
+        now = state["now"]
+        counts: dict = {}
+        for entry in store.pool_list(db_path):
+            counts[entry["band"]] = counts.get(entry["band"], 0) + 1
+        return {"now": now and f"{now['title']} by {now['artist']}", "pool": counts}
+
+    bot = None
+
     def decided(scored, pick, mapped, reason):
         for hook, args in ((on_decision, (scored, pick, mapped, reason)),
-                           (on_queued, (reason, mapped))):
+                           (on_queued, (reason, mapped)),
+                           (bot, (reason, mapped.get("id")))):
             if hook is None:
                 continue
             try:
@@ -241,6 +252,8 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
             return ""
 
     log.info("Starting daemon for seed playlist %s (%d OG tracks)", seed_playlist_id, len(og))
+    bot = remote_discord.start_from_env(
+        os.environ, controls, remote_discord.Actions(sp, db_path), status)
     filler.start(context)
     try:
         daemon.poll_loop(sp, seed_playlist_id, db_path=db_path,
@@ -249,6 +262,8 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
                          on_tick=tick, on_grade=on_grade, should_skip=should_skip)
     finally:
         filler.stop()
+        if bot:
+            bot.stop()
 
 
 if __name__ == "__main__":
