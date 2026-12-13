@@ -20,11 +20,13 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
+import explain
 import galaxy_model
 import main as main_mod
 import runtime_client
 import store
 from config import load_config
+from controls import Controls
 from setup_modal import playlist_id, read_env
 
 log = logging.getLogger(__name__)
@@ -73,6 +75,8 @@ class Engine:
         self._extract_override = extract_fn
         self.max_tracks = max_tracks
         store.init_db(self.db_path)
+        self.controls = Controls(self.db_path,
+                                 load_config(os.path.join(ROOT, "config.yaml")).discovery)
         self.config = self._load_config()
         self.model = {"tracks": [], "systems": []}
         self.vectors: dict = {}
@@ -150,6 +154,8 @@ class Engine:
         running = bool(self._thread and self._thread.is_alive() and not self._stop.is_set())
         return {"engine_state": "running" if running else "idle",
                 "now_playing": self.now_playing, "route": self.route,
+                "controls": {"reach": self.controls.reach, "blend": self.controls.blend,
+                             "paused": self.controls.paused},
                 "last_decision": self.last_decision, "recent_events": list(self.events),
                 "blacklist": [], "logs": list(self.logs)}
 
@@ -270,7 +276,7 @@ class Engine:
             main_mod.run(seed, self.db_path, stop_event=self._stop,
                          on_tick=self.on_tick, on_grade=self.on_grade,
                          on_decision=self.on_decision, extract_fn=self.features,
-                         target_fn=self.route_target)
+                         target_fn=self.route_target, controls=self.controls)
         except Exception as exc:
             self.log_line(f"Engine stopped: {exc}")
         finally:
@@ -322,6 +328,8 @@ class Engine:
                f"found via {reason.get('yt_source')}.")
         if reason.get("wildcard"):
             why = f"Wildcard pick, found via {reason.get('yt_source')}."
+        if "band" in reason:
+            why = explain.to_playlist_desc(reason)
         self.last_decision = {
             "id": uuid.uuid4().hex, "ts": int(time.time() * 1000),
             "candidates": [candidate(c) for c in ranked[:5]],

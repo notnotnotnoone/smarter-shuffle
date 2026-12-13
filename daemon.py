@@ -23,11 +23,12 @@ def should_trigger(context_track_ids: list[str], seed_id: str) -> bool:
 def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
              queue_fn=None, desc_fn=None, interval: float = 5,
              max_iters: int | None = None, stop_event=None,
-             on_tick=None, on_grade=None):
+             on_tick=None, on_grade=None, should_skip=None):
     """Real poll loop: detect skip/finish/replay, grade, log, optionally queue.
 
     queue_fn(prev_track_id: str, reward: float) -> reason dict | None
     desc_fn(reason: dict) -> str (playlist description text, already capped)
+    should_skip(track_id) -> True skips that track as soon as it is seen playing.
     on_tick(playback) sees every poll; on_grade(track_id, reward, skipped_at_ms)
     sees every graded track.
     Rate-limits desc_fn to once per 60s. Never raises on Spotify blips
@@ -77,6 +78,13 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
             backoff = min(backoff * 2, 60)
             continue
         backoff = interval
+
+        if should_skip is not None and cur and cur["track_id"]:
+            try:
+                if should_skip(cur["track_id"]):
+                    sp.next_track()
+            except Exception as exc:
+                log.warning("Skip failed: %s", exc)
 
         if cur is None or not cur["track_id"]:
             time.sleep(interval)

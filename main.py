@@ -140,10 +140,15 @@ def select_seeds(prev_id: str, reward: float, db_path: str, og: list[str]) -> li
 
 def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
         on_tick=None, on_grade=None, on_decision=None, extract_fn=None,
-        target_fn=None):
+        target_fn=None, controls=None, on_queued=None):
+    import brain
     import daemon
     import explain
     import pipeline
+    import pool
+    import store
+    from config import load_config
+    from controls import Controls
 
     logging.basicConfig(
         level=logging.INFO,
@@ -154,16 +159,77 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     sp = build_spotify()
     if sp is None:
         raise RuntimeError("spotipy missing or Spotify env not configured")
+    cfg = load_config(os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.yaml"))
+    store.init_db(db_path)
+    controls = controls or Controls(db_path, cfg.discovery)
     known = known_songs(sp, seed_playlist_id)
     og = known["seed_ids"][:50]
-    log.info("%d songs you already have will not be queued", len(known["ids"]))
+    log.info("%d songs you already have; new picks will skip them", len(known["ids"]))
     meta = _meta_fn(sp)
 
+    filler = pool.Filler(sp, db_path, cfg.discovery, known, extract_fn=extract_fn, meta_fn=meta)
+    start_plays = store.play_count(db_path)
+    # Written on the filler thread, read on the queue path, so queuing never waits.
+    state = {"now": None, "taste": None, "features": None}
+
+    def context():
+        now = state["now"]
+        if not now or controls.paused:
+            return None
+        state["taste"] = brain.blend_final(*pipeline.build_taste(db_path, og, meta))
+        state["features"] = pipeline._get_cached_features(
+            now["title"], now["artist"], db_path=db_path, extract_fn=extract_fn)
+        session = store.get_recent(db_path, max(0, store.play_count(db_path) - start_plays))
+        artists = {meta(p["track_id"]).get("artist", "") for p in store.get_recent(db_path, 10)}
+        return {"seed": {"title": now["title"], "artist": now["artist"]},
+                "taste_vec": state["taste"],
+                "session_ids": {p["track_id"] for p in session} | {now["id"]},
+                "recent_artists": (artists | {now["artist"]}) - {""}}
+
+    def tick(playback):
+        item = (playback or {}).get("item") or {}
+        uri = ((playback or {}).get("context") or {}).get("uri", "")
+        now = None
+        if item.get("id") and playback.get("is_playing") and seed_playlist_id in uri:
+            arts = item.get("artists") or [{}]
+            now = {"id": item["id"], "title": item.get("name", ""),
+                   "artist": arts[0].get("name", "")}
+        changed = now and (not state["now"] or now["id"] != state["now"]["id"])
+        state["now"] = now
+        if changed:
+            filler.kick()
+        if on_tick is not None:
+            on_tick(playback)
+
+    def decided(scored, pick, mapped, reason):
+        for hook, args in ((on_decision, (scored, pick, mapped, reason)),
+                           (on_queued, (reason, mapped))):
+            if hook is None:
+                continue
+            try:
+                hook(*args)
+            except Exception as exc:
+                log.warning("Queue hook failed: %s", exc)
+
     def queue_fn(prev_id, reward):
-        seeds = select_seeds(prev_id, reward, db_path, og)
-        return pipeline.queue_next(sp, db_path, seeds, og, meta, extract_fn=extract_fn,
-                                   on_decision=on_decision, target_fn=target_fn,
-                                   known=known)
+        def live():
+            seeds = select_seeds(prev_id, reward, db_path, og)
+            return pipeline.queue_next(sp, db_path, seeds, og, meta, extract_fn=extract_fn,
+                                       on_decision=decided, target_fn=target_fn,
+                                       known=known, chaos=0.0)
+
+        taste = pipeline.steer(state["taste"], target_fn() if target_fn else None)
+        reason = pipeline.queue_from_pool(
+            sp, db_path, controls, taste, state["features"], cfg.weights.as_dict(),
+            known=known, fallback=live, on_decision=decided)
+        filler.kick()
+        return reason
+
+    def should_skip(track_id):
+        if not controls.is_vetoed(track_id):
+            return False
+        controls.clear_veto(track_id)
+        return True
 
     def desc_fn(reason):
         try:
@@ -175,10 +241,14 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
             return ""
 
     log.info("Starting daemon for seed playlist %s (%d OG tracks)", seed_playlist_id, len(og))
-    daemon.poll_loop(sp, seed_playlist_id, db_path=db_path,
-                     queue_fn=queue_fn, desc_fn=desc_fn,
-                     stop_event=stop_event,
-                     on_tick=on_tick, on_grade=on_grade)
+    filler.start(context)
+    try:
+        daemon.poll_loop(sp, seed_playlist_id, db_path=db_path,
+                         queue_fn=queue_fn, desc_fn=desc_fn,
+                         stop_event=stop_event,
+                         on_tick=tick, on_grade=on_grade, should_skip=should_skip)
+    finally:
+        filler.stop()
 
 
 if __name__ == "__main__":

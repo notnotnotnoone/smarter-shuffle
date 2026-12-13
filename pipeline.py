@@ -313,6 +313,18 @@ def _default_cand_fn(seed_ids, meta_fn):
         return []
 
 
+def steer(taste, target):
+    """Route steering: mostly the destination, still partly your taste."""
+    if not target:
+        return taste
+    if taste and len(target) == len(taste):
+        def unit(v):
+            norm = sum(x * x for x in v) ** 0.5 or 1
+            return [x / norm for x in v]
+        return [0.7 * t + 0.3 * f for t, f in zip(unit(target), unit(taste))]
+    return taste if taste and any(taste) else target
+
+
 def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                cand_fn=None, desc_fn=None, playlist_id=None,
                extract_fn=None, vibe_sliders=None,
@@ -392,15 +404,7 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
         try:
             session_vec, longtime_vec, og_vec = build_taste(db_path, og_tracks, meta_fn)
             final = brain.blend_final(session_vec, longtime_vec, og_vec)
-            target = target_fn() if target_fn else None
-            if target and len(target) == len(final):
-                # Route steering: mostly the destination, still partly your taste.
-                def unit(v):
-                    norm = sum(x * x for x in v) ** 0.5 or 1
-                    return [x / norm for x in v]
-                final = [0.7 * t + 0.3 * f for t, f in zip(unit(target), unit(final))]
-            elif target and not any(final):
-                final = target
+            final = steer(final, target_fn() if target_fn else None)
             pick, reason = rank_and_pick(
                 pool,
                 final,
