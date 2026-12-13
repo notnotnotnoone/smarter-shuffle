@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { LiveAtlasPage } from "./pages/LiveAtlasPage";
+import { LiveGalaxyPage } from "./pages/LiveGalaxyPage";
 import { PlaygroundPage } from "./pages/PlaygroundPage";
 
 export const App: React.FC = () => {
@@ -21,5 +21,5 @@ export const App: React.FC = () => {
   if (path === "/playground" || path === "/playgrounds") {
     return <PlaygroundPage onNavigate={navigate} />;
   }
-  return <LiveAtlasPage onNavigate={navigate} />;
+  return <LiveGalaxyPage onNavigate={navigate} />;
 };

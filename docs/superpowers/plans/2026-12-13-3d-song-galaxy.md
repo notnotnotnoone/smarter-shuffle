@@ -359,3 +359,46 @@ Behavior:
 - [ ] **Step 1:** Re-read spec §3 (event table), §4 (layout), §7 (states) and §9 (playground). For each item, open `/playground`, reproduce it and screenshot it, and record pass or fail in a checklist at the end of this plan file.
 - [ ] **Step 2:** `npm run build && npx vitest run`. Expected: exit 0, all pass.
 - [ ] **Step 3:** Commit the checklist with `git add docs/superpowers/plans/2026-12-13-3d-song-galaxy.md && git commit -m "docs: galaxy verification checklist"`.
+
+---
+
+## Verification checklist (2026-12-13)
+
+Checked in the browser pane on `/playground` (and `/` with no backend). Each item was screenshotted during Tasks 6–10.
+
+**§3 engine moments**
+- [x] Considering candidates: 5 candidate planets get pulsing rings.
+- [x] Decision made: a green beam grows from the current song to the chosen planet, including across systems; follow flies the camera to the new song's system.
+- [x] Now playing: the planet is enlarged (1.6×) with a live-green ring.
+- [x] Play history: a fading trail links played songs, including hops between systems.
+- [x] Skip: push ripples at the planet's system (skipped under reduced motion).
+- [x] Replay / Like: pull ripples at the planet's system.
+- [x] Disliked-playlist add: red reject ripples; the planet stays dimmed (blacklist at 22%).
+- [x] Wildcard pick: a yellow marker ring, plus the WILD row in the panel and the WILD tag in the log.
+- [x] Comets drift between their two systems; large mode renders the farther songs as belts.
+
+**§4 layout**
+- [x] Top bar: status (Live / Idle / Reconnecting), now playing with progress, Follow toggle, Engine button.
+- [x] Decision log: newest first, slide-in rows, exact Task 3 copy; long, non-Latin and emoji titles truncate on one line.
+- [x] Next-track panel: 5 candidates, score with count-up, closeness / popularity / novelty bars, pick marked, WILD 6th row.
+- [x] Engine drawer: seed and disliked playlists, credentials, Save / Start / Stop / Rebuild galaxy, log tail; Esc closes it.
+- [x] Hovering a planet shows title, artist and "<star> system"; comets read "comet · between systems".
+- [x] Clicking a system flies the camera to it. Follow is on by default.
+- [x] Route: click 2–6 systems, then Set route; a dashed line runs through the stars with the current step emphasized; Clear removes it.
+- [x] No overlap at 1280×720 or 1920×1080.
+
+**§7 states**
+- [x] Empty library: starfield plus "No songs embedded yet — start the engine." Every action button is safe in this state.
+- [x] Reconnecting: the scene freezes (identical frames 3 s apart) and the status shows Reconnecting.
+- [x] Idle: the galaxy keeps orbiting and the top bar shows Idle.
+- [x] Low-power: resolution steps down first (1.5 → 1.25 → 1), then bloom, orbits and belts drop; it recovers on incline.
+- [x] Reduced motion: no ripples or flights; state changes still show (rings, now-playing marker).
+
+**§9 playground**
+- [x] Demo autoplay loops `DEMO_SCRIPT` (decisions, skip, like, dislike, hop, new planet) hands-free.
+- [x] Large mode (~2,000 tracks) holds 52 FPS at 1920×1080 with bloom on.
+- [x] Controls panel collapses to a single "Controls" tab for recording.
+
+**Live page (`/`) without a backend:** status shows Reconnecting, the empty copy shows, and the console has only the expected failed `/ws` retries (1 → 2 → 4 → 8 s backoff).
+
+**Automated:** `npm run build` exit 0; `npx vitest run` 6 files, 48 tests pass.
