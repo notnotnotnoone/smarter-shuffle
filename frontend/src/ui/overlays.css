@@ -223,3 +223,13 @@
 .seg .btn { flex: 1; }
 /* the vendored DecryptedText sets an inline pre-wrap */
 .log__text, .log__text * { white-space: nowrap !important; }
+
+/* live page route bar */
+.route-bar {
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
