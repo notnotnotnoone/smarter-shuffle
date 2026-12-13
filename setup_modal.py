@@ -1,4 +1,4 @@
-"""Put spotify-algo on Modal with one command.
+"""smarter-shuffle: put it on Modal with one command.
 
     python setup_modal.py           # guided setup; only asks for what's missing
     python setup_modal.py --check   # show what's done and what's left
@@ -108,6 +108,7 @@ def spotify_refresh_token(env: dict) -> str:
 
 
 def run_setup() -> None:
+    print("smarter-shuffle. actually find new songs")
     env = read_env()
 
     step(1, "Modal package")

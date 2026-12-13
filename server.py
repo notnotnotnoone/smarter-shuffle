@@ -1,4 +1,4 @@
-"""Local server for the 3D galaxy: library, engine state and live events.
+"""smarter-shuffle: local server for the galaxy (library, engine state, live events).
 
     python server.py                     # serves http://127.0.0.1:8787
     cd frontend; npm run dev             # open http://localhost:5173
