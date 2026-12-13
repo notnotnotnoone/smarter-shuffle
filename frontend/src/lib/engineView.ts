@@ -37,7 +37,8 @@ export const EMPTY_SNAPSHOT: EngineSnapshot = {
 };
 
 export function initialView(galaxy: GalaxyPayload, snapshot: Partial<EngineSnapshot> = {}): EngineView {
-  return { galaxy, snapshot: { ...EMPTY_SNAPSHOT, ...snapshot }, history: [], decisions: [], effects: [] };
+  const decisions = snapshot.last_decision ? [snapshot.last_decision] : [];
+  return { galaxy, snapshot: { ...EMPTY_SNAPSHOT, ...snapshot }, history: [], decisions, effects: [] };
 }
 
 const REWARD_EFFECT: Record<RewardEvent["kind"], SceneEffect["kind"] | null> = {
@@ -61,8 +62,13 @@ function withEffects(view: EngineView, add: SceneEffect[]): SceneEffect[] {
 export function reduce(view: EngineView, msg: WsEnvelope, now: number): EngineView {
   const snap = view.snapshot;
   switch (msg.type) {
-    case "state_snapshot":
-      return { ...view, snapshot: { ...snap, ...msg.payload } };
+    case "state_snapshot": {
+      // a pick the log hasn't seen (e.g. made while we were disconnected) joins the log
+      const d = msg.payload.last_decision;
+      const decisions =
+        d && !view.decisions.some((x) => x.id === d.id) ? [d, ...view.decisions].slice(0, LIMITS.decisions) : view.decisions;
+      return { ...view, snapshot: { ...snap, ...msg.payload }, decisions };
+    }
 
     case "playback_tick": {
       const changed = snap.now_playing?.track_id !== msg.payload.track_id;

@@ -1,4 +1,4 @@
-import type { WsEnvelope } from "../types/galaxy";
+import type { EngineSnapshot, WsEnvelope } from "../types/galaxy";
 
 const TYPES = new Set<WsEnvelope["type"]>([
   "state_snapshot",
@@ -27,4 +27,9 @@ export function parseEnvelope(raw: string): WsEnvelope | null {
 /** Body for POST /api/flight-path. */
 export function routeBody(system_ids: number[]): { system_ids: number[] } {
   return { system_ids: [...system_ids] };
+}
+
+/** Snapshot to start from once the socket is open: the socket being up means we are not reconnecting. */
+export function syncedSnapshot(state: Partial<EngineSnapshot> | null): Partial<EngineSnapshot> {
+  return { ...(state ?? {}), engine_state: state?.engine_state ?? "idle" };
 }

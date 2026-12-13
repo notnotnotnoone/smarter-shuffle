@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnvelope, routeBody } from "./liveApi";
+import { parseEnvelope, routeBody, syncedSnapshot } from "./liveApi";
 
 describe("parseEnvelope", () => {
   it("returns null for malformed JSON", () => {
@@ -35,5 +35,19 @@ describe("parseEnvelope", () => {
 describe("routeBody", () => {
   it("wraps the system ids in order", () => {
     expect(routeBody([2, 0, 4])).toEqual({ system_ids: [2, 0, 4] });
+  });
+});
+
+describe("syncedSnapshot", () => {
+  it("is idle when the state fetch failed but the socket is open", () => {
+    expect(syncedSnapshot(null)).toEqual({ engine_state: "idle" });
+  });
+
+  it("is idle when the server state has no engine_state", () => {
+    expect(syncedSnapshot({ logs: ["a"] })).toEqual({ logs: ["a"], engine_state: "idle" });
+  });
+
+  it("keeps the server's engine_state", () => {
+    expect(syncedSnapshot({ engine_state: "running" })).toEqual({ engine_state: "running" });
   });
 });

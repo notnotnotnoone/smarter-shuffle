@@ -101,3 +101,17 @@ describe("reduce", () => {
     expect(v.effects.length).toBeLessThanOrEqual(LIMITS.effects);
   });
 });
+
+describe("re-sync keeps the decision log", () => {
+  it("initialView seeds decisions from the snapshot's last_decision", () => {
+    const v = initialView(galaxy, { last_decision: decision("c", "dx") });
+    expect(v.decisions.map((d) => d.id)).toEqual(["dx"]);
+  });
+
+  it("state_snapshot with a new last_decision adds it to the log once", () => {
+    let v = initialView(galaxy);
+    v = reduce(v, { type: "state_snapshot", payload: { last_decision: decision("c", "dy") } }, 0);
+    v = reduce(v, { type: "state_snapshot", payload: { last_decision: decision("c", "dy") } }, 1);
+    expect(v.decisions.map((d) => d.id)).toEqual(["dy"]);
+  });
+});

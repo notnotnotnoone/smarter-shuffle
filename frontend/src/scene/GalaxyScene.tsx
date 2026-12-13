@@ -15,6 +15,7 @@ import { Comets } from "./Comets";
 import { CameraRig } from "./CameraRig";
 import { HoverLabel } from "./HoverLabel";
 import { EngineFx, makePlanetScale } from "./EngineFx";
+import { SceneBoundary } from "./SceneBoundary";
 import { RouteLine } from "./RouteLine";
 import "./scene.css";
 
@@ -89,45 +90,47 @@ export function GalaxyScene(props: GalaxySceneProps) {
 
   return (
     <div className="galaxy-canvas">
-      <Canvas camera={{ position: [0, 16, 38], fov: 50, near: 0.1, far: 600 }} dpr={dpr} gl={{ antialias: false }}>
-        <color attach="background" args={[readToken("--space")]} />
-        <GalaxyContext.Provider value={index}>
-          <SimClock time={time} frozen={frozen} />
-          <Stars radius={180} depth={80} count={2500} factor={3} saturation={0} fade speed={reducedMotion ? 0 : 0.3} />
-          <Systems
-            systems={galaxy.systems}
-            planetsBySystem={groups.planets}
-            onSystemClick={clickSystem}
-            routeMode={routeMode}
-            showOrbits={quality === "high"}
-          />
-          {galaxy.systems.map((sys) => (
-            <Planets
-              key={sys.id}
-              system={sys}
-              planets={groups.planets.get(sys.id) ?? []}
-              onHover={hover}
-              dimmed={dimmed}
-              scaleOf={planetScale}
+      <SceneBoundary>
+        <Canvas camera={{ position: [0, 16, 38], fov: 50, near: 0.1, far: 600 }} dpr={dpr} gl={{ antialias: false }}>
+          <color attach="background" args={[readToken("--space")]} />
+          <GalaxyContext.Provider value={index}>
+            <SimClock time={time} frozen={frozen} />
+            <Stars radius={180} depth={80} count={2500} factor={3} saturation={0} fade speed={reducedMotion ? 0 : 0.3} />
+            <Systems
+              systems={galaxy.systems}
+              planetsBySystem={groups.planets}
+              onSystemClick={clickSystem}
+              routeMode={routeMode}
+              showOrbits={quality === "high"}
             />
-          ))}
-          {quality === "high" &&
-            galaxy.systems.map((sys) => <Belt key={sys.id} system={sys} tracks={groups.belts.get(sys.id) ?? []} />)}
-          <Comets comets={groups.comets} onHover={hover} />
-          <EngineFx view={view} />
-          <RouteLine route={snapshot.route} pending={routeMode ? pendingRoute : []} />
-          {children}
-          <HoverLabel track={hovered} />
-          <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
-        </GalaxyContext.Provider>
-        <PerformanceMonitor bounds={() => [45, 58]} onDecline={decline} onIncline={incline} flipflops={8} />
-        {quality === "high" && (
-          <EffectComposer multisampling={4}>
-            <Bloom mipmapBlur resolutionScale={0.5} luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
-          </EffectComposer>
-        )}
-        {showStats && <Stats className="fps-stats" />}
-      </Canvas>
+            {galaxy.systems.map((sys) => (
+              <Planets
+                key={sys.id}
+                system={sys}
+                planets={groups.planets.get(sys.id) ?? []}
+                onHover={hover}
+                dimmed={dimmed}
+                scaleOf={planetScale}
+              />
+            ))}
+            {quality === "high" &&
+              galaxy.systems.map((sys) => <Belt key={sys.id} system={sys} tracks={groups.belts.get(sys.id) ?? []} />)}
+            <Comets comets={groups.comets} onHover={hover} />
+            <EngineFx view={view} />
+            <RouteLine route={snapshot.route} pending={routeMode ? pendingRoute : []} />
+            {children}
+            <HoverLabel track={hovered} />
+            <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
+          </GalaxyContext.Provider>
+          <PerformanceMonitor bounds={() => [45, 58]} onDecline={decline} onIncline={incline} flipflops={8} />
+          {quality === "high" && (
+            <EffectComposer multisampling={4}>
+              <Bloom mipmapBlur resolutionScale={0.5} luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
+            </EffectComposer>
+          )}
+          {showStats && <Stats className="fps-stats" />}
+        </Canvas>
+      </SceneBoundary>
     </div>
   );
 }
