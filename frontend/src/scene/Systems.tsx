@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { hueToken } from "../lib/tokens";
 import { orbitPose, orbitRadius } from "../lib/orbit";
@@ -20,6 +19,18 @@ function orbitPoints(track: GalaxyTrack, sys: GalaxySystem): THREE.Vector3[] {
   return pts;
 }
 
+/** All of a system's orbit hairlines in one LineSegments geometry (one draw call). */
+function orbitGeometry(planets: GalaxyTrack[], sys: GalaxySystem): THREE.BufferGeometry {
+  const verts: number[] = [];
+  for (const t of planets) {
+    const pts = orbitPoints(t, sys);
+    for (let i = 0; i < pts.length - 1; i++) verts.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  return g;
+}
+
 interface Props {
   systems: GalaxySystem[];
   planetsBySystem: Map<number, GalaxyTrack[]>;
@@ -34,14 +45,14 @@ export function Systems({ systems, planetsBySystem, onSystemClick, routeMode, sh
       systems.map((sys) => ({
         sys,
         color: hueToken(sys.hue_index),
-        lines: (planetsBySystem.get(sys.id) ?? []).map((t) => ({ id: t.id, pts: orbitPoints(t, sys) })),
+        rings: orbitGeometry(planetsBySystem.get(sys.id) ?? [], sys),
       })),
     [systems, planetsBySystem],
   );
 
   return (
     <group>
-      {rings.map(({ sys, color, lines }) => (
+      {rings.map(({ sys, color, rings: geo }) => (
         <group key={sys.id}>
           <mesh
             position={[sys.x, sys.y, sys.z]}
@@ -60,10 +71,11 @@ export function Systems({ systems, planetsBySystem, onSystemClick, routeMode, sh
             <sphereGeometry args={[starRadius(sys) * 2.4, 24, 24]} />
             <meshBasicMaterial color={color} transparent opacity={routeMode ? 0.16 : 0.07} depthWrite={false} />
           </mesh>
-          {showOrbits &&
-            lines.map((l) => (
-              <Line key={l.id} points={l.pts} color={color} lineWidth={0.6} transparent opacity={0.14} depthWrite={false} />
-            ))}
+          {showOrbits && (
+            <lineSegments geometry={geo}>
+              <lineBasicMaterial color={color} transparent opacity={0.16} depthWrite={false} />
+            </lineSegments>
+          )}
         </group>
       ))}
     </group>

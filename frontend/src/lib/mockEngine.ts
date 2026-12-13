@@ -33,7 +33,8 @@ export function createMockEngine(_galaxy: GalaxyPayload, seed: number) {
   let n = 0;
   let hopNext = false;
   let pendingNew: GalaxyTrack | null = null;
-  const uid = (p: string) => `${p}-${seed}-${++n}`;
+  const session = Math.floor(Math.random() * 1e9).toString(36);
+  const uid = (p: string) => `${p}-${seed}-${session}-${++n}`;
 
   const playable = (v: EngineView) => {
     const black = new Set(v.snapshot.blacklist);

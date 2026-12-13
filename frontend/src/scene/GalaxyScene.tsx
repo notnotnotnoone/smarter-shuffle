@@ -14,6 +14,8 @@ import { Belt } from "./Belt";
 import { Comets } from "./Comets";
 import { CameraRig } from "./CameraRig";
 import { HoverLabel } from "./HoverLabel";
+import { EngineFx, makePlanetScale } from "./EngineFx";
+import { RouteLine } from "./RouteLine";
 import "./scene.css";
 
 export interface GalaxySceneProps {
@@ -23,9 +25,9 @@ export interface GalaxySceneProps {
   routeMode: boolean;
   onSystemClick: (id: number) => void;
   onHoverTrack?: (t: GalaxyTrack | null) => void;
-  /** Extra scene children (engine effects, route line). */
+  /** Systems picked so far while choosing a route. */
+  pendingRoute?: number[];
   children?: ReactNode;
-  planetScale?: (id: string) => number;
 }
 
 /** Advances simulation time unless frozen (reconnecting) — frozen means motion stops, not the render loop. */
@@ -37,7 +39,7 @@ function SimClock({ time, frozen }: { time: React.MutableRefObject<number>; froz
 }
 
 export function GalaxyScene(props: GalaxySceneProps) {
-  const { view, frozen, follow, routeMode, onSystemClick, onHoverTrack, children, planetScale } = props;
+  const { view, frozen, follow, routeMode, onSystemClick, onHoverTrack, children, pendingRoute = [] } = props;
   const reducedMotion = useReducedMotion();
   const time = useRef(0);
   const [hovered, setHovered] = useState<GalaxyTrack | null>(null);
@@ -68,6 +70,7 @@ export function GalaxyScene(props: GalaxySceneProps) {
     return { planets, belts, comets };
   }, [galaxy.tracks]);
   const dimmed = useMemo(() => new Set(snapshot.blacklist), [snapshot.blacklist]);
+  const planetScale = useMemo(() => makePlanetScale(view, reducedMotion), [view, reducedMotion]);
 
   if (!webgl) return <p className="no-webgl">This needs WebGL to draw the galaxy.</p>;
 
@@ -107,11 +110,13 @@ export function GalaxyScene(props: GalaxySceneProps) {
           {quality === "high" &&
             galaxy.systems.map((sys) => <Belt key={sys.id} system={sys} tracks={groups.belts.get(sys.id) ?? []} />)}
           <Comets comets={groups.comets} onHover={hover} />
+          <EngineFx view={view} />
+          <RouteLine route={snapshot.route} pending={routeMode ? pendingRoute : []} />
           {children}
           <HoverLabel track={hovered} />
           <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
         </GalaxyContext.Provider>
-        <PerformanceMonitor onDecline={() => setQuality("low")} />
+        <PerformanceMonitor bounds={() => [28, 50]} onDecline={() => setQuality("low")} onIncline={() => setQuality("high")} flipflops={6} />
         <AdaptiveDpr pixelated={false} />
         {quality === "high" && (
           <EffectComposer>
