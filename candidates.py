@@ -37,17 +37,17 @@ def _parse_track(raw: dict) -> dict | None:
     return {"yt_id": vid, "title": raw.get("title", ""), "artist": artist or ""}
 
 
-def get_candidates(seed_track_ids: list[str], limit: int = 50) -> list[dict]:
+def get_candidates(seed_track_ids: list[str], limit: int = 50, yt=None) -> list[dict]:
     """Fetch up to `limit` related candidates from watch playlists.
 
     Uses the first 3 seeds, 20 tracks each, skipping failed seeds.
     Returns deduped [{yt_id, title, artist}]. Never raises on API
     errors or a missing ytmusicapi install -- returns [] instead.
     """
-    if not seed_track_ids or YTMusic is None:
+    if not seed_track_ids or (yt is None and YTMusic is None):
         return []
     try:
-        yt = YTMusic()
+        yt = yt or YTMusic()
     except Exception:
         return []
     raw_all: list[dict] = []
