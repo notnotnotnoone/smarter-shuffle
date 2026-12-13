@@ -54,8 +54,14 @@ export const LiveAtlasPage: React.FC<LiveAtlasPageProps> = ({ onNavigate }) => {
           drawerOpen={drawerOpen}
           onToggleDrawer={() => setDrawerOpen((v) => !v)}
           rightSlot={
-            <button type="button" className="te-btn" onClick={() => onNavigate("/playground")}>
-              PLAYGROUND ↗
+            <button
+              type="button"
+              className="hw-key"
+              style={{ ["--kc" as string]: "var(--spec-8)" }}
+              onClick={() => onNavigate("/playground")}
+            >
+              PLAYGROUND
+              <span className="cap">↗</span>
             </button>
           }
         />

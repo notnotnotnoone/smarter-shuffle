@@ -1,5 +1,4 @@
 import React from "react";
-import { formatAsciiBar } from "../lib/geometry";
 import type { AtlasState, NowPlayingState } from "../types/atlas";
 
 interface StatusEngineBarProps {
@@ -26,71 +25,109 @@ export const StatusEngineBar: React.FC<StatusEngineBarProps> = ({
 }) => {
   const ratio =
     nowPlaying && nowPlaying.duration_ms > 0
-      ? nowPlaying.progress_ms / nowPlaying.duration_ms
+      ? Math.max(0, Math.min(1, nowPlaying.progress_ms / nowPlaying.duration_ms))
       : 0;
 
-  const badgeColor =
+  const statusColor =
     engineState === "running"
-      ? "var(--signal-orange)"
+      ? "var(--spec-5)"
       : engineState === "reconnecting"
-        ? "var(--signal-vermilion)"
-        : "var(--ink-secondary)";
+        ? "var(--spec-8)"
+        : "var(--ink-soft)";
 
-  const badgeText =
+  const statusLabel =
     engineState === "running"
-      ? "● LIVE"
+      ? "LIVE"
       : engineState === "reconnecting"
-        ? "○ RECONNECTING"
-        : "○ IDLE";
+        ? "SYNC"
+        : "IDLE";
 
   return (
     <div
-      className="te-panel"
+      className="hw-glass"
       style={{
         display: "flex",
         alignItems: "center",
         gap: 12,
-        padding: "8px 12px",
-        maxWidth: 580,
+        padding: "8px 10px 8px 14px",
+        maxWidth: 560,
       }}
     >
-      <span
+      <div
+        className="hw-chip"
         style={{
-          fontWeight: 700,
-          fontSize: 11,
-          letterSpacing: "0.06em",
-          color: badgeColor,
-          whiteSpace: "nowrap",
+          ["--chip-c" as string]: statusColor,
+          padding: "5px 9px",
         }}
       >
-        [{badgeText}]
-      </span>
+        <span
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: "50%",
+            background: statusColor,
+            boxShadow: engineState === "running" ? `0 0 8px ${statusColor}` : "none",
+          }}
+        />
+        {statusLabel}
+      </div>
 
-      <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ minWidth: 160, flex: 1 }}>
         {nowPlaying ? (
           <>
             <div
               style={{
-                fontWeight: 700,
-                fontSize: 11,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                gap: 10,
               }}
             >
-              {nowPlaying.title}{" "}
-              <span style={{ fontWeight: 400, color: "var(--ink-secondary)" }}>
-                — {nowPlaying.artist}
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 12,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {nowPlaying.title}{" "}
+                <span style={{ fontWeight: 400, color: "var(--ink-soft)" }}>
+                  — {nowPlaying.artist}
+                </span>
+              </div>
+              <span
+                className="doto-hero"
+                style={{ fontSize: 13, color: "var(--ink)", whiteSpace: "nowrap" }}
+              >
+                {fmtTime(nowPlaying.progress_ms)}
               </span>
             </div>
-            <div style={{ fontSize: 10, color: "var(--ink-secondary)", marginTop: 2 }}>
-              [{formatAsciiBar(ratio, 12)}] {fmtTime(nowPlaying.progress_ms)} /{" "}
-              {fmtTime(nowPlaying.duration_ms)}
+            {/* Sleek luminous candy progress bar */}
+            <div
+              style={{
+                marginTop: 5,
+                height: 5,
+                borderRadius: 99,
+                background: "var(--grid-line)",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  width: `${ratio * 100}%`,
+                  height: "100%",
+                  borderRadius: 99,
+                  background: "var(--spec-1)",
+                  transition: "width 350ms linear",
+                }}
+              />
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 11, color: "var(--ink-secondary)" }}>
-            NO ACTIVE PLAYBACK · OPEN ENGINE TO START
+          <div style={{ fontSize: 11, color: "var(--ink-soft)" }}>
+            STANDBY · OPEN ENGINE TO CONNECT
           </div>
         )}
       </div>
@@ -99,10 +136,12 @@ export const StatusEngineBar: React.FC<StatusEngineBarProps> = ({
 
       <button
         type="button"
-        className={`te-btn ${drawerOpen ? "active" : ""}`}
+        className={`hw-key ${drawerOpen ? "is-active" : ""}`}
+        style={{ ["--kc" as string]: drawerOpen ? "var(--spec-8)" : "var(--ink)" }}
         onClick={onToggleDrawer}
       >
-        ENGINE {drawerOpen ? "▴" : "▾"}
+        ENGINE
+        <span className="cap">{drawerOpen ? "▴" : "▾"}</span>
       </button>
     </div>
   );

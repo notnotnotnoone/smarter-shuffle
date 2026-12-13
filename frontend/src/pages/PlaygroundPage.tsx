@@ -259,8 +259,14 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({ onNavigate }) =>
           drawerOpen={drawerOpen}
           onToggleDrawer={() => setDrawerOpen((v) => !v)}
           rightSlot={
-            <button type="button" className="te-btn" onClick={() => onNavigate("/")}>
-              LIVE ↗
+            <button
+              type="button"
+              className="hw-key"
+              style={{ ["--kc" as string]: "var(--spec-2)" }}
+              onClick={() => onNavigate("/")}
+            >
+              LIVE
+              <span className="cap">↗</span>
             </button>
           }
         />
@@ -311,9 +317,9 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({ onNavigate }) =>
         />
       </div>
 
-      {/* Bottom-Right / Center: Playground Simulation Strip */}
+      {/* Bottom-Right: Studio/0 Tactile Simulation Deck */}
       <div
-        className="te-panel"
+        className="hw-glass"
         style={{
           position: "absolute",
           bottom: 16,
@@ -322,32 +328,48 @@ export const PlaygroundPage: React.FC<PlaygroundPageProps> = ({ onNavigate }) =>
           padding: "8px 10px",
           display: "flex",
           alignItems: "center",
-          gap: 6,
+          gap: 8,
           flexWrap: "wrap",
-          maxWidth: 680,
         }}
       >
-        <span
-          className="te-tag"
-          style={{
-            borderColor: "var(--signal-orange)",
-            color: "var(--signal-orange)",
-            fontWeight: 700,
-          }}
-        >
-          PLAYGROUND // SIM
+        <span className="hw-chip" style={{ ["--chip-c" as string]: "var(--spec-8)" }}>
+          SIM DECK
         </span>
-        <button type="button" className="te-btn teal" onClick={simulateLike}>
+        <button
+          type="button"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-4)" }}
+          onClick={simulateLike}
+        >
           +2.5 LIKE
+          <span className="cap">♥</span>
         </button>
-        <button type="button" className="te-btn danger" onClick={simulateNuclear}>
-          −2.5 NUCLEAR ☢
+        <button
+          type="button"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-danger)" }}
+          onClick={simulateNuclear}
+        >
+          −2.5 NUKE
+          <span className="cap">☢</span>
         </button>
-        <button type="button" className="te-btn" onClick={simulateWildcard}>
-          WILDCARD
+        <button
+          type="button"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-7)" }}
+          onClick={simulateWildcard}
+        >
+          WILD
+          <span className="cap">★</span>
         </button>
-        <button type="button" className="te-btn primary" onClick={advanceFlightStep}>
-          STEP ──►
+        <button
+          type="button"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-1)" }}
+          onClick={advanceFlightStep}
+        >
+          STEP
+          <span className="cap">▸</span>
         </button>
       </div>
     </div>

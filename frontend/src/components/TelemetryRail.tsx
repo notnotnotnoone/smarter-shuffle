@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { formatAsciiBar } from "../lib/geometry";
 import type { CandidateReceipt, RewardEvent } from "../types/atlas";
 
 interface TelemetryRailProps {
@@ -11,17 +10,17 @@ interface TelemetryRailProps {
 function eventBadge(ev: RewardEvent): { label: string; color: string } {
   switch (ev.kind) {
     case "like":
-      return { label: "+2.5 LIKE", color: "var(--signal-teal)" };
+      return { label: "+2.5 LIKE", color: "var(--spec-4)" };
     case "replay":
-      return { label: "+2.5 REPLAY", color: "var(--signal-teal)" };
+      return { label: "+2.5 REPLAY", color: "var(--spec-4)" };
     case "full":
-      return { label: "+1.0 FULL", color: "var(--ink-primary)" };
+      return { label: "+1.0 FULL", color: "var(--spec-1)" };
     case "skip_meh":
-      return { label: "-0.3 SKIP", color: "var(--ink-secondary)" };
+      return { label: "-0.3 SKIP", color: "var(--ink-soft)" };
     case "skip_ick":
-      return { label: "-1.0 ICK", color: "var(--signal-orange)" };
+      return { label: "-1.0 ICK", color: "var(--spec-8)" };
     case "nuclear":
-      return { label: "-2.5 NUCLEAR ☢", color: "var(--signal-vermilion)" };
+      return { label: "-2.5 NUKE", color: "var(--spec-danger)" };
   }
 }
 
@@ -34,169 +33,268 @@ export const TelemetryRail: React.FC<TelemetryRailProps> = ({
 
   if (collapsed) {
     return (
-      <button type="button" className="te-btn" onClick={() => setCollapsed(false)}>
-        TELEMETRY ◂
+      <button
+        type="button"
+        className="hw-key"
+        style={{ ["--kc" as string]: "var(--spec-1)" }}
+        onClick={() => setCollapsed(false)}
+      >
+        RADAR
+        <span className="cap">◂</span>
       </button>
     );
   }
 
+  const chosen = candidates.find((c) => c.chosen) ?? candidates[0] ?? null;
+
   return (
     <div
-      className="te-panel"
+      className="hw-card"
       style={{
-        width: 300,
-        maxHeight: "calc(100vh - 32px)",
+        width: 316,
+        maxHeight: "calc(100vh - 92px)",
         overflowY: "auto",
-        padding: 12,
+        padding: 14,
         display: "flex",
         flexDirection: "column",
         gap: 12,
       }}
     >
+      {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontWeight: 700, letterSpacing: "0.06em" }}>
-          BRAIN TELEMETRY // NEXT
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: "var(--spec-1)",
+              boxShadow: "0 0 8px var(--spec-2)",
+            }}
+          />
+          <span style={{ fontWeight: 700, fontSize: 11, letterSpacing: "0.08em" }}>
+            COMPUTE RADAR
+          </span>
+        </div>
         <button
           type="button"
+          className="hw-chip"
+          style={{ border: "none", cursor: "pointer", ["--chip-c" as string]: "var(--ink-soft)" }}
           onClick={() => setCollapsed(true)}
-          style={{
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            color: "var(--ink-secondary)",
-          }}
         >
-          [─]
+          HIDE
         </button>
       </div>
 
-      {/* Candidate Radar */}
-      <div>
-        <div style={{ fontSize: 10, color: "var(--ink-secondary)", marginBottom: 6 }}>
-          NEXT-TRACK RADAR (TOP 5)
-        </div>
-        {candidates.length === 0 ? (
-          <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-            Awaiting next queue computation...
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {candidates.slice(0, 5).map((c) => (
-              <div
-                key={c.id}
+      {/* Recessed Deep-Ink Hero Telemetry Screen */}
+      <div className="hw-screen" style={{ padding: "12px 14px" }}>
+        {chosen ? (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span
                 style={{
-                  padding: "6px 8px",
-                  background: c.chosen ? "var(--bg-panel-muted)" : "var(--bg-chalk)",
-                  border: `1px solid ${c.chosen ? "var(--signal-orange)" : "var(--border-hair)"}`,
+                  fontSize: 9,
+                  letterSpacing: "0.12em",
+                  color: chosen.wildcard ? "var(--spec-8)" : "var(--spec-3)",
+                  fontWeight: 700,
                 }}
               >
+                {chosen.wildcard ? "● CHAOS WILDCARD LOCK" : "● NEXT QUEUE TARGET"}
+              </span>
+              <span style={{ fontSize: 9, opacity: 0.65 }}>COSINE</span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                marginTop: 6,
+                gap: 10,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
                 <div
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 6,
+                    fontWeight: 700,
+                    fontSize: 13,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
                   }}
                 >
-                  <span
+                  {chosen.title}
+                </div>
+                <div style={{ fontSize: 10, opacity: 0.7 }}>{chosen.artist}</div>
+              </div>
+              <div
+                className="doto-hero"
+                style={{
+                  fontSize: 30,
+                  lineHeight: 1,
+                  color: chosen.wildcard ? "var(--spec-8)" : "var(--spec-3)",
+                }}
+              >
+                {chosen.cosine.toFixed(2)}
+              </div>
+            </div>
+
+            {/* Segmented LED score meters */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 10 }}>
+              {[
+                { label: "COS", val: chosen.cosine, color: "var(--spec-3)" },
+                { label: "YT", val: chosen.yt_rank, color: "var(--spec-5)" },
+                { label: "NOV", val: chosen.novelty, color: "var(--spec-7)" },
+              ].map((m) => (
+                <div key={m.label}>
+                  <div
                     style={{
-                      fontWeight: c.chosen ? 700 : 500,
-                      fontSize: 11,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 9,
+                      opacity: 0.75,
+                      marginBottom: 3,
                     }}
                   >
-                    {c.chosen ? "──► " : "+ "}
-                    {c.title}
-                  </span>
-                  {c.wildcard && (
-                    <span
-                      className="te-tag"
+                    <span>{m.label}</span>
+                    <span>{m.val.toFixed(2)}</span>
+                  </div>
+                  <div
+                    style={{
+                      height: 4,
+                      borderRadius: 99,
+                      background: "rgba(255,255,255,0.14)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
                       style={{
-                        borderColor: "var(--signal-orange)",
-                        color: "var(--signal-orange)",
-                        fontWeight: 700,
+                        width: `${Math.round(m.val * 100)}%`,
+                        height: "100%",
+                        background: m.color,
+                        borderRadius: 99,
                       }}
-                    >
-                      WILD
-                    </span>
-                  )}
+                    />
+                  </div>
                 </div>
-                <div style={{ fontSize: 10, color: "var(--ink-secondary)", marginTop: 1 }}>
-                  {c.artist} · SCORE {c.score.toFixed(2)}
-                </div>
-                <div style={{ fontSize: 9, color: "var(--ink-secondary)", marginTop: 4 }}>
-                  COS {formatAsciiBar(c.cosine, 5)} {c.cosine.toFixed(2)} | YT{" "}
-                  {c.yt_rank.toFixed(2)} | NOV {c.novelty.toFixed(2)}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div style={{ fontSize: 11, opacity: 0.7 }}>Awaiting next queue computation...</div>
         )}
       </div>
 
-      {/* Zero-LLM Receipt */}
+      {/* Candidate Queue Stack */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-soft)", letterSpacing: "0.08em" }}>
+          CANDIDATE POOL (TOP 5)
+        </div>
+        {candidates.slice(0, 5).map((c) => (
+          <div
+            key={c.id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              padding: "7px 10px",
+              borderRadius: 10,
+              background: c.chosen
+                ? "color-mix(in srgb, var(--spec-1) 10%, var(--paper))"
+                : "var(--paper)",
+              border: `1px solid ${c.chosen ? "color-mix(in srgb, var(--spec-1) 45%, var(--plastic-edge))" : "var(--grid-line)"}`,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 11,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {c.title}
+              </div>
+              <div style={{ fontSize: 10, color: "var(--ink-soft)" }}>{c.artist}</div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
+              {c.wildcard && (
+                <span className="hw-chip" style={{ ["--chip-c" as string]: "var(--spec-8)" }}>
+                  WILD
+                </span>
+              )}
+              <span className="doto-hero" style={{ fontSize: 15 }}>
+                {c.score.toFixed(2)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Compact Receipt */}
       {lastReason && (
         <div
           style={{
-            padding: "6px 8px",
-            background: "var(--bg-chalk)",
-            borderLeft: "2px solid var(--signal-orange)",
+            padding: "8px 10px",
+            borderRadius: 10,
+            background: "var(--paper)",
+            border: "1px solid var(--grid-line)",
             fontSize: 10,
             lineHeight: 1.45,
-            color: "var(--ink-secondary)",
+            color: "var(--ink-soft)",
           }}
         >
-          <div style={{ fontWeight: 700, color: "var(--ink-primary)", marginBottom: 2 }}>
-            RECEIPT
-          </div>
           {lastReason}
         </div>
       )}
 
       {/* Recent Signal Feed */}
       <div>
-        <div style={{ fontSize: 10, color: "var(--ink-secondary)", marginBottom: 6 }}>
+        <div
+          style={{
+            fontSize: 10,
+            fontWeight: 700,
+            color: "var(--ink-soft)",
+            letterSpacing: "0.08em",
+            marginBottom: 6,
+          }}
+        >
           RECENT SIGNALS
         </div>
-        {recentEvents.length === 0 ? (
-          <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>No signals graded yet.</div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {recentEvents.slice(0, 5).map((ev) => {
-              const badge = eventBadge(ev);
-              return (
-                <div
-                  key={ev.id}
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          {recentEvents.slice(0, 4).map((ev) => {
+            const badge = eventBadge(ev);
+            return (
+              <div
+                key={ev.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 11,
+                }}
+              >
+                <span
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: 10,
-                    padding: "4px 6px",
-                    borderBottom: "1px solid var(--border-hair)",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    color: "var(--ink)",
                   }}
                 >
-                  <span
-                    style={{
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {ev.title}
-                  </span>
-                  <span style={{ color: badge.color, fontWeight: 700, whiteSpace: "nowrap" }}>
-                    {badge.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  {ev.title}
+                </span>
+                <span className="hw-chip" style={{ ["--chip-c" as string]: badge.color }}>
+                  {badge.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

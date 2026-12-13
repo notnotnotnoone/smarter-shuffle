@@ -20,7 +20,7 @@ const SPHERE_SEEDS: Array<{
     cx: -0.56,
     cy: 0.42,
     radius: 0.30,
-    tint: "#D9C5A0", // warm sand
+    tint: "#2e7bff", // Studio/0 deep blue (--spec-1)
     tracks: [
       ["Midnight City", "M83"],
       ["Nightcall", "Kavinsky"],
@@ -37,7 +37,7 @@ const SPHERE_SEEDS: Array<{
     cx: 0.52,
     cy: 0.44,
     radius: 0.29,
-    tint: "#A8BEB2", // pale sage
+    tint: "#18c9a8", // Studio/0 teal (--spec-4)
     tracks: [
       ["Holocene", "Bon Iver"],
       ["Motion Sickness", "Phoebe Bridgers"],
@@ -54,7 +54,7 @@ const SPHERE_SEEDS: Array<{
     cx: 0.04,
     cy: -0.04,
     radius: 0.27,
-    tint: "#B6BEC8", // muted slate
+    tint: "#3ba8ff", // Studio/0 sky (--spec-2)
     tracks: [
       ["Nights", "Frank Ocean"],
       ["Redbone", "Childish Gambino"],
@@ -71,7 +71,7 @@ const SPHERE_SEEDS: Array<{
     cx: -0.46,
     cy: -0.48,
     radius: 0.28,
-    tint: "#D8A99B", // soft terracotta
+    tint: "#ff9f2e", // Studio/0 orange (--spec-8)
     tracks: [
       ["Windowlicker", "Aphex Twin"],
       ["Breathe", "The Prodigy"],
@@ -88,7 +88,7 @@ const SPHERE_SEEDS: Array<{
     cx: 0.54,
     cy: -0.44,
     radius: 0.28,
-    tint: "#C2B9CE", // cool lavender-grey
+    tint: "#3ed46b", // Studio/0 leaf green (--spec-5)
     tracks: [
       ["Let It Happen", "Tame Impala"],
       ["The Less I Know The Better", "Tame Impala"],

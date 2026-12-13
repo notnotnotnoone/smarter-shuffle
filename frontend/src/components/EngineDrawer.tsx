@@ -59,128 +59,128 @@ export const EngineDrawer: React.FC<EngineDrawerProps> = ({
 
   return (
     <div
-      className="te-panel"
+      className="hw-card"
       style={{
-        width: 380,
-        padding: 12,
-        marginTop: 8,
+        width: 396,
+        padding: 16,
+        marginTop: 10,
         display: "flex",
         flexDirection: "column",
-        gap: 10,
+        gap: 12,
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontWeight: 700, letterSpacing: "0.06em" }}>
-          ENGINE CONTROL // SPOTIFY DAEMON
+        <span className="doto-hero" style={{ fontSize: 16 }}>
+          DAEMON ENGINE
         </span>
         <button
           type="button"
+          className="hw-chip"
+          style={{ border: "none", cursor: "pointer", ["--chip-c" as string]: "var(--ink-soft)" }}
           onClick={onClose}
-          style={{
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            color: "var(--ink-secondary)",
-          }}
         >
-          [×]
+          ESC ×
         </button>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label style={{ fontSize: 10, color: "var(--ink-secondary)" }}>
-          SEED PLAYLIST (URL OR ID)
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <label style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-soft)" }}>
+          SEED PLAYLIST
           <input
-            className="te-input"
+            className="hw-input"
+            style={{ marginTop: 4 }}
             value={seed}
             onChange={(e) => setSeed(e.target.value)}
             placeholder="open.spotify.com/playlist/..."
           />
         </label>
 
-        <label style={{ fontSize: 10, color: "var(--ink-secondary)" }}>
-          DISLIKED SONGS PLAYLIST (NUCLEAR -2.5 + BLACKLIST)
+        <label style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-soft)" }}>
+          DISLIKED PLAYLIST (−2.5 NUCLEAR + BLACKLIST)
           <input
-            className="te-input"
+            className="hw-input"
+            style={{ marginTop: 4 }}
             value={disliked}
             onChange={(e) => setDisliked(e.target.value)}
             placeholder="Optional playlist URL or ID"
           />
         </label>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-          <label style={{ fontSize: 10, color: "var(--ink-secondary)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <label style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-soft)" }}>
             CLIENT ID
             <input
-              className="te-input"
+              className="hw-input"
+              style={{ marginTop: 4 }}
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
-              placeholder="Spotify Client ID"
             />
           </label>
-          <label style={{ fontSize: 10, color: "var(--ink-secondary)" }}>
-            CLIENT SECRET {config.has_client_secret ? "(SAVED)" : ""}
+          <label style={{ fontSize: 10, fontWeight: 700, color: "var(--ink-soft)" }}>
+            CLIENT SECRET {config.has_client_secret ? "· SAVED" : ""}
             <input
-              className="te-input"
+              className="hw-input"
+              style={{ marginTop: 4 }}
               type="password"
               value={clientSecret}
               onChange={(e) => setClientSecret(e.target.value)}
-              placeholder={config.has_client_secret ? "••••••••" : "Spotify Secret"}
+              placeholder={config.has_client_secret ? "••••••••" : ""}
             />
           </label>
         </div>
-
-        <label style={{ fontSize: 10, color: "var(--ink-secondary)" }}>
-          REDIRECT URI
-          <input
-            className="te-input"
-            value={redirectUri}
-            onChange={(e) => setRedirectUri(e.target.value)}
-          />
-        </label>
       </div>
 
-      <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" className="te-btn" onClick={handleSave}>
-          SAVE CFG
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-2)" }}
+          onClick={handleSave}
+        >
+          SAVE
+          <span className="cap">✓</span>
         </button>
         <button
           type="button"
-          className="te-btn primary"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-5)" }}
           disabled={isRunning}
           onClick={() => {
             handleSave();
             onStart();
           }}
         >
-          ▶ START
+          START
+          <span className="cap">▶</span>
         </button>
         <button
           type="button"
-          className="te-btn danger"
+          className="hw-key"
+          style={{ ["--kc" as string]: "var(--spec-danger)" }}
           disabled={!isRunning}
           onClick={onStop}
         >
-          ■ STOP
+          STOP
+          <span className="cap">■</span>
         </button>
       </div>
 
+      {/* Recessed deep-ink log screen */}
       <div
+        className="hw-screen"
         style={{
-          background: "var(--bg-chalk)",
-          border: "1px solid var(--border-hair)",
-          padding: 8,
-          height: 104,
+          padding: "10px 12px",
+          height: 98,
           overflowY: "auto",
           fontSize: 10,
-          lineHeight: 1.5,
-          color: "var(--ink-secondary)",
+          lineHeight: 1.55,
+          color: "color-mix(in srgb, var(--paper) 82%, var(--spec-3))",
         }}
       >
         {logs.length === 0 ? (
           <div>[READY] Paste playlists and press START.</div>
         ) : (
-          logs.slice(-12).map((line, idx) => <div key={idx}>{line}</div>)
+          logs.slice(-10).map((line, idx) => <div key={idx}>{line}</div>)
         )}
       </div>
     </div>
