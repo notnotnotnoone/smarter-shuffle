@@ -5,6 +5,10 @@ numpy
 pyyaml
 pytest
 umap-learn
+scikit-learn
+fastapi
+uvicorn[standard]
+httpx
 
 # Optional serverless deployment (python setup_modal.py installs this):
 # modal

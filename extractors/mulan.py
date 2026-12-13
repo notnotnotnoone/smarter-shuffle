@@ -93,10 +93,11 @@ class MulanExtractor(Extractor):
                 if backend == "clap":
                     import librosa  # type: ignore
                     y_48k, _ = librosa.load(audio_path, sr=48000, mono=True, duration=30)
-                    inp = self._processor(audios=y_48k, return_tensors="pt", sampling_rate=48000)
+                    inp = self._processor(audio=y_48k, return_tensors="pt", sampling_rate=48000)
                     inp = {k: v.to(self._device_spec.device) for k, v in inp.items()}
                     with torch.no_grad():
                         emb = self._model.get_audio_features(**inp)
+                    emb = getattr(emb, "pooler_output", emb)  # transformers 5 wraps it
                     return emb[0].detach().cpu().float().tolist()
             except Exception as exc:
                 log.warning("Audio embedding failed on %s: %s", backend, exc)
@@ -128,6 +129,7 @@ class MulanExtractor(Extractor):
                 inp = {k: v.to(self._device_spec.device) for k, v in inp.items()}
                 with torch.no_grad():
                     emb = self._model.get_text_features(**inp)
+                emb = getattr(emb, "pooler_output", emb)
                 return emb[0].detach().cpu().float().tolist()
         except Exception as exc:
             log.debug("Text embedding failed on %s: %s", backend, exc)

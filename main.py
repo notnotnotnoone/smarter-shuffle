@@ -9,7 +9,8 @@ SCOPE = (
     "user-read-playback-state "
     "user-modify-playback-state "
     "playlist-modify-public "
-    "playlist-modify-private"
+    "playlist-modify-private "
+    "user-library-read"
 )
 
 
@@ -99,7 +100,9 @@ def select_seeds(prev_id: str, reward: float, db_path: str, og: list[str]) -> li
     return seeds
 
 
-def run(seed_playlist_id: str, db_path: str = "store.db"):
+def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
+        on_tick=None, on_grade=None, on_decision=None, extract_fn=None,
+        target_fn=None):
     import daemon
     import explain
     import pipeline
@@ -124,7 +127,8 @@ def run(seed_playlist_id: str, db_path: str = "store.db"):
 
     def queue_fn(prev_id, reward):
         seeds = select_seeds(prev_id, reward, db_path, og)
-        return pipeline.queue_next(sp, db_path, seeds, og, meta)
+        return pipeline.queue_next(sp, db_path, seeds, og, meta, extract_fn=extract_fn,
+                                   on_decision=on_decision, target_fn=target_fn)
 
     def desc_fn(reason):
         try:
@@ -137,7 +141,9 @@ def run(seed_playlist_id: str, db_path: str = "store.db"):
 
     log.info("Starting daemon for seed playlist %s (%d OG tracks)", seed_playlist_id, len(og))
     daemon.poll_loop(sp, seed_playlist_id, db_path=db_path,
-                     queue_fn=queue_fn, desc_fn=desc_fn)
+                     queue_fn=queue_fn, desc_fn=desc_fn,
+                     stop_event=stop_event,
+                     on_tick=on_tick, on_grade=on_grade)
 
 
 if __name__ == "__main__":

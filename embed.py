@@ -109,9 +109,10 @@ def embed_preview(mp3_path: str) -> list[float] | None:
                 _MODEL = (ClapModel.from_pretrained("laion/clap-htsat-unfused"),
                           ClapProcessor.from_pretrained("laion/clap-htsat-unfused"))
             model, proc = _MODEL
-            inp = proc(audios=y, return_tensors="pt", sampling_rate=48000)
+            inp = proc(audio=y, return_tensors="pt", sampling_rate=48000)
             with torch.no_grad():
-                v = model.get_audio_features(**inp)[0].tolist()
+                out = model.get_audio_features(**inp)
+                v = getattr(out, "pooler_output", out)[0].tolist()
             return v
         except Exception:
             pass

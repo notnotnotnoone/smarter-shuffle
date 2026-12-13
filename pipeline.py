@@ -147,7 +147,8 @@ def rank_and_pick(cands, session_vec, meta_fn=None, *,
                   extract_fn=None,
                   cur_features: dict | None = None,
                   vibe_sliders: dict[str, float] | None = None,
-                  weights: dict[str, float] | None = None):
+                  weights: dict[str, float] | None = None,
+                  scored_out: list | None = None):
     """Score candidates via self-healing reranker, chaos-pick, and build a receipt.
 
     Dynamically re-normalizes weights across whichever modules returned data
@@ -225,7 +226,10 @@ def rank_and_pick(cands, session_vec, meta_fn=None, *,
                     s = brain.score_candidate(v, session_vec, yt_rank, novelty)
             except Exception:
                 s = yt_rank
-            scored.append({**c, "score": s})
+            scored.append({**c, "score": s, "cosine": brain.cosine(v, session_vec),
+                           "yt_rank": yt_rank, "novelty": novelty})
+        if scored_out is not None:
+            scored_out.extend(scored)
         pick = brain.pick_with_chaos(scored)
         if pick is None:
             return None, None
@@ -278,7 +282,8 @@ def _default_cand_fn(seed_ids, meta_fn):
 
 def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                cand_fn=None, desc_fn=None, playlist_id=None,
-               extract_fn=None, vibe_sliders=None):
+               extract_fn=None, vibe_sliders=None,
+               on_decision=None, target_fn=None):
     """Full queue step. Returns reason dict or None. Never raises.
 
     cand_fn(seed_ids) -> cands injectable (default: ytmusic bridge).
@@ -345,9 +350,19 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
             )
 
         pick, reason = None, None
+        scored: list = []
         try:
             session_vec, longtime_vec, og_vec = build_taste(db_path, og_tracks, meta_fn)
             final = brain.blend_final(session_vec, longtime_vec, og_vec)
+            target = target_fn() if target_fn else None
+            if target and len(target) == len(final):
+                # Route steering: mostly the destination, still partly your taste.
+                def unit(v):
+                    norm = sum(x * x for x in v) ** 0.5 or 1
+                    return [x / norm for x in v]
+                final = [0.7 * t + 0.3 * f for t, f in zip(unit(target), unit(final))]
+            elif target and not any(final):
+                final = target
             pick, reason = rank_and_pick(
                 pool,
                 final,
@@ -359,6 +374,7 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                 extract_fn=extract_fn,
                 cur_features=cur_features,
                 vibe_sliders=vibe_sliders,
+                scored_out=scored,
             )
         except Exception as exc:
             log.warning("Ranking failed, falling back to first candidate: %s", exc)
@@ -383,6 +399,12 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
         except Exception as exc:
             log.warning("sp.add_to_queue failed for %s: %s", mapped["uri"], exc)
             return None
+
+        if on_decision is not None:
+            try:
+                on_decision(scored, pick, mapped, reason)
+            except Exception as exc:
+                log.warning("on_decision failed: %s", exc)
 
         try:
             desc = explain.to_playlist_desc(reason)[:300]

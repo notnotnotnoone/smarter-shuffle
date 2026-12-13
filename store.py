@@ -182,3 +182,14 @@ def get_vibe_axes(path: str) -> dict[str, list[float]]:
         return out
     except Exception:
         return {}
+
+
+def drop_stub_features(path: str) -> None:
+    """Forget the 128-d random stand-ins cached while no audio model was installed."""
+    con = sqlite3.connect(path)
+    for table, column in (("track_features", "master_vec"), ("embeddings", "vector")):
+        rows = con.execute(f"SELECT cache_key, {column} FROM {table}").fetchall()
+        stubs = [(k,) for k, raw in rows if raw and len(json.loads(raw)) == 128]
+        con.executemany(f"DELETE FROM {table} WHERE cache_key = ?", stubs)
+    con.commit()
+    con.close()

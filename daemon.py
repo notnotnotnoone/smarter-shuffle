@@ -22,11 +22,14 @@ def should_trigger(context_track_ids: list[str], seed_id: str) -> bool:
 
 def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
              queue_fn=None, desc_fn=None, interval: float = 5,
-             max_iters: int | None = None, stop_event=None):
+             max_iters: int | None = None, stop_event=None,
+             on_tick=None, on_grade=None):
     """Real poll loop: detect skip/finish/replay, grade, log, optionally queue.
 
     queue_fn(prev_track_id: str, reward: float) -> reason dict | None
     desc_fn(reason: dict) -> str (playlist description text, already capped)
+    on_tick(playback) sees every poll; on_grade(track_id, reward, skipped_at_ms)
+    sees every graded track.
     Rate-limits desc_fn to once per 60s. Never raises on Spotify blips
     (backoff), never blocks queue on embedding (caller's job).
     """
@@ -61,7 +64,13 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
             break
         iters += 1
         try:
-            cur = _parse(sp.current_playback())
+            playback = sp.current_playback()
+            if on_tick is not None:
+                try:
+                    on_tick(playback)
+                except Exception as exc:
+                    log.debug("on_tick failed: %s", exc)
+            cur = _parse(playback)
         except Exception as exc:
             log.warning("Spotify playback poll failed (backoff %ss): %s", backoff, exc)
             time.sleep(backoff)
@@ -105,6 +114,12 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
                      prev["track_id"], reward, skipped_at, replayed)
         except Exception as exc:
             log.warning("Failed to log play %s: %s", prev["track_id"], exc)
+
+        if on_grade is not None:
+            try:
+                on_grade(prev["track_id"], reward, skipped_at)
+            except Exception as exc:
+                log.debug("on_grade failed: %s", exc)
 
         # Queue next banger only when seed playlist is in context.
         try:
