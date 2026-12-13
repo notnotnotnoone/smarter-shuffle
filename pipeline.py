@@ -6,7 +6,9 @@ failure falls back to the dumb top candidate immediately. No LLM.
 """
 
 import logging
+import random
 import re
+import time
 
 import spotify_map
 
@@ -178,7 +180,8 @@ def rank_and_pick(cands, session_vec, meta_fn=None, *,
                   cur_features: dict | None = None,
                   vibe_sliders: dict[str, float] | None = None,
                   weights: dict[str, float] | None = None,
-                  scored_out: list | None = None):
+                  scored_out: list | None = None,
+                  chaos: float = 0.2):
     """Score candidates via self-healing reranker, chaos-pick, and build a receipt.
 
     Dynamically re-normalizes weights across whichever modules returned data
@@ -260,7 +263,7 @@ def rank_and_pick(cands, session_vec, meta_fn=None, *,
                            "yt_rank": yt_rank, "novelty": novelty})
         if scored_out is not None:
             scored_out.extend(scored)
-        pick = brain.pick_with_chaos(scored)
+        pick = brain.pick_with_chaos(scored, chaos)
         if pick is None:
             return None, None
         top = max(scored, key=lambda x: x["score"])
@@ -313,7 +316,7 @@ def _default_cand_fn(seed_ids, meta_fn):
 def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                cand_fn=None, desc_fn=None, playlist_id=None,
                extract_fn=None, vibe_sliders=None,
-               on_decision=None, target_fn=None, known=None):
+               on_decision=None, target_fn=None, known=None, chaos: float = 0.2):
     """Full queue step. Returns reason dict or None. Never raises.
 
     Only queues songs you don't have: known is {"ids", "songs"} from your
@@ -410,6 +413,7 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                 cur_features=cur_features,
                 vibe_sliders=vibe_sliders,
                 scored_out=scored,
+                chaos=chaos,
             )
         except Exception as exc:
             log.warning("Ranking failed, falling back to first candidate: %s", exc)
@@ -468,3 +472,99 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
     except Exception as exc:
         log.warning("queue_next unexpected error: %s", exc)
         return None
+
+
+OLD_REST_SECONDS = 3 * 86400
+
+
+def _score_entry(db_path, entry, taste_vec, cur_features, axes, weights):
+    """Score one pooled song from caches only: the queue path never waits."""
+    import brain
+    import picking
+    import store
+    import vibe_axes
+
+    key = f"{entry['artist']} - {entry['title']}"
+    feat = store.get_track_features(db_path, key) or {}
+    vec = feat.get("master_vec") or store.get_embedding(db_path, key)
+    prox = brain.cosine(vec, taste_vec) if vec and taste_vec else None
+    dsp = brain.dsp_flow_score((cur_features or {}).get("dsp"), feat.get("dsp"))
+    axis = vibe_axes.score_active_axes(vec, axes, None) if vec else None
+    if axis is None:
+        axis = (feat.get("canary") or {}).get("canary_score")
+    score = brain.rerank_candidate(
+        {"galaxy_proximity": prox,
+         "stem_match": brain.stem_similarity((cur_features or {}).get("stems"), feat.get("stems")),
+         "dsp_flow": dsp, "vibe_axis": axis, "yt_rank": 1.0, "novelty": 1.0},
+        picking.FAR_WEIGHTS if entry["band"] == "far" else weights)
+    return {**entry, "yt_id": entry["track_id"], "score": score, "cosine": prox or 0.0,
+            "yt_rank": 1.0, "novelty": 1.0, "dsp_flow": dsp}
+
+
+def queue_from_pool(sp, db_path, controls, taste_vec, cur_features, weights: dict, *,
+                    known=None, fallback=None, on_decision=None, rng=random.random):
+    """Queue a prepared song: old or new by blend, then how far out by reach.
+
+    Returns its receipt, or None when paused or Spotify refuses. Falls back to
+    fallback() when the pool has nothing usable. Never raises.
+    """
+    if controls.paused:
+        return None
+    try:
+        import explain
+        import picking
+        import store
+
+        # Entries can go stale between filling and picking.
+        heard = store.last_played(db_path)
+        now = time.time()
+        entries = []
+        for e in store.pool_list(db_path):
+            if e["side"] == "old":
+                stale = now - heard.get(e["track_id"], 0) < OLD_REST_SECONDS
+            else:
+                stale = e["track_id"] in heard or bool(known) and (
+                    e["track_id"] in known["ids"]
+                    or song_key(e["title"], e["artist"]) in known["songs"])
+            if stale:
+                store.pool_remove(db_path, e["track_id"])
+            else:
+                entries.append(e)
+
+        old = [e for e in entries if e["side"] == "old"]
+        new = [e for e in entries if e["side"] == "new"]
+        side = picking.roll_side(controls.blend, bool(old), bool(new), rng)
+        if side == "new":
+            band = picking.roll_band(controls.reach, {e["band"] for e in new}, rng)
+            entries = [e for e in new if e["band"] == band]
+        else:
+            entries = old
+        if not entries:
+            return fallback() if fallback else None
+
+        axes = store.get_vibe_axes(db_path)
+        scored = sorted((_score_entry(db_path, e, taste_vec, cur_features, axes, weights)
+                         for e in entries), key=lambda c: c["score"], reverse=True)
+        pick = scored[0]
+        try:
+            sp.add_to_queue(pick["uri"])
+        except Exception as exc:
+            log.warning("sp.add_to_queue failed for %s: %s", pick["uri"], exc)
+            return None
+        store.pool_remove(db_path, pick["track_id"])
+        if known is not None:
+            known["ids"].add(pick["track_id"])
+            known["songs"].add(song_key(pick["title"], pick["artist"]))
+
+        reason = explain.make_pool_reason(pick, pick["score"], pick["dsp_flow"])
+        if on_decision is not None:
+            mapped = {"id": pick["track_id"], "uri": pick["uri"],
+                      "title": pick["title"], "artist": pick["artist"]}
+            try:
+                on_decision(scored, pick, mapped, reason)
+            except Exception as exc:
+                log.warning("on_decision failed: %s", exc)
+        return reason
+    except Exception as exc:
+        log.warning("queue_from_pool failed: %s", exc)
+        return fallback() if fallback else None
