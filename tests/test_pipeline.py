@@ -86,3 +86,72 @@ def test_queue_next_never_raises():
             raise RuntimeError("down")
 
     assert pipeline.queue_next(Bad(), ":bad:", [], [], lambda t: {}) is None
+
+
+def test_sqlite_embedding_cache_avoids_repeat_embed(monkeypatch, tmp_path):
+    import embed
+    import pipeline
+
+    db = str(tmp_path / "cache.db")
+    _seed_db(db)
+    calls = []
+
+    def fake_vec(t, a):
+        calls.append((t, a))
+        return _vec(t)
+
+    monkeypatch.setattr(embed, "get_vector", fake_vec)
+    pipeline.build_taste(db, ["liked1"], _meta)
+    first_count = len(calls)
+    assert first_count > 0
+
+    # Second call should hit SQLite embeddings cache with zero new embed calls.
+    pipeline.build_taste(db, ["liked1"], _meta)
+    assert len(calls) == first_count
+
+
+def test_queue_next_filters_seen_and_uses_real_receipts(monkeypatch, tmp_path):
+    import embed
+    import pipeline
+
+    db = str(tmp_path / "filter.db")
+    _seed_db(db)  # liked1 (1.0), liked2 (2.5), hated1 (-1.0)
+    monkeypatch.setattr(embed, "get_vector", lambda t, a: _vec(t))
+
+    queued = []
+
+    class FakeSp:
+        def search(self, q="", **kw):
+            return {"tracks": {"items": [{
+                "id": "sp_fresh", "uri": "spotify:track:sp_fresh",
+                "name": "Fresh Song", "artists": [{"name": "New Artist"}]}]}}
+
+        def add_to_queue(self, uri):
+            queued.append(uri)
+
+    # First candidate is already in store.db (Title liked1 / Artist liked1); should be filtered out.
+    cands = [
+        {"yt_id": "v_seen", "title": "Title liked1", "artist": "Artist liked1"},
+        {"yt_id": "v_fresh", "title": "Fresh Song", "artist": "New Artist"},
+    ]
+    reason = pipeline.queue_next(
+        FakeSp(), db, ["liked1"], ["liked1"], _meta,
+        cand_fn=lambda seeds: cands,
+    )
+    assert queued == ["spotify:track:sp_fresh"]
+    assert reason["track"] == "Fresh Song"
+    assert reason["top_pos"] == "Title liked2"  # highest-reward (2.5) track from history
+    assert reason["yt_source"] == "Title liked1"  # actual seed track
+
+
+def test_select_seeds_skips_disliked_prev(tmp_path):
+    import main
+    db = str(tmp_path / "seeds.db")
+    _seed_db(db)
+
+    seeds_after_skip = main.select_seeds("hated1", -1.0, db, ["og1", "og2"])
+    assert "hated1" not in seeds_after_skip
+    assert "liked2" in seeds_after_skip
+
+    seeds_after_like = main.select_seeds("liked1", 1.0, db, ["og1", "og2"])
+    assert seeds_after_like[0] == "liked1"

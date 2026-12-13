@@ -5,23 +5,80 @@ never raises and never blocks the queue on embedding: any embedding
 failure falls back to the dumb top candidate immediately. No LLM.
 """
 
+import logging
 import spotify_map
+
+log = logging.getLogger(__name__)
 
 ZERO = [0.0] * 128
 
 
-def _vecs_for(ids_or_metas, meta_fn):
-    import embed
+def _norm_key(title: str, artist: str) -> tuple[str, str]:
+    return (title or "").strip().lower(), (artist or "").strip().lower()
 
+
+def _get_cached_features(
+    title: str,
+    artist: str,
+    db_path: str | None = None,
+    extract_fn=None,
+) -> dict | None:
+    import store
+
+    key = f"{artist} - {title}"
+    if db_path:
+        feat = store.get_track_features(db_path, key)
+        if feat is not None:
+            return feat
+    if extract_fn is not None:
+        try:
+            feat = extract_fn(title, artist)
+        except Exception as exc:
+            log.debug("extract_fn failed for %s - %s: %s", artist, title, exc)
+            feat = None
+        if isinstance(feat, dict):
+            if db_path:
+                store.put_track_features(db_path, key, feat)
+            return feat
+    return None
+
+
+def _get_cached_vector(title: str, artist: str, db_path: str | None = None, extract_fn=None):
+    import embed
+    import store
+
+    key = f"{artist} - {title}"
+    if db_path:
+        cached = store.get_embedding(db_path, key)
+        if cached is not None:
+            return cached
+    if extract_fn is not None:
+        feat = _get_cached_features(title, artist, db_path=db_path, extract_fn=extract_fn)
+        if feat and feat.get("master_vec") is not None:
+            return feat["master_vec"]
+    v = embed.get_vector(title, artist)
+    if v is not None and db_path:
+        store.put_embedding(db_path, key, v)
+    return v
+
+
+def _resolve_meta(item, meta_fn):
+    if isinstance(item, dict) and "title" in item:
+        return item
+    try:
+        return (meta_fn(item) if meta_fn else None) or {}
+    except Exception:
+        return {}
+
+
+def _vecs_for(ids_or_metas, meta_fn, db_path: str | None = None):
     vecs = []
     for item in ids_or_metas or []:
         try:
-            if isinstance(item, dict) and "title" in item:
-                meta = item
-            else:
-                meta = (meta_fn(item) if meta_fn else None) or {}
-            v = embed.get_vector(meta.get("title", ""), meta.get("artist", ""))
-        except Exception:
+            meta = _resolve_meta(item, meta_fn)
+            v = _get_cached_vector(meta.get("title", ""), meta.get("artist", ""), db_path=db_path)
+        except Exception as exc:
+            log.debug("Vector lookup failed for %r: %s", item, exc)
             v = None
         if v is not None:
             vecs.append(v)
@@ -29,11 +86,12 @@ def _vecs_for(ids_or_metas, meta_fn):
 
 
 def build_taste(db_path, og_tracks, meta_fn):
-    """Return (session_vec, longtime_vec, og_vec), each 128-d.
+    """Return (session_vec, longtime_vec, og_vec).
 
     liked = reward >= 1.0, disliked = reward < 0. Session = last 5 liked
-    (get_recent is newest-first). Vectors via embed.get_vector, None
-    skipped; empty sides fall back to [0.0]*128. Never raises.
+    (get_recent is newest-first). Vectors via SQLite cache -> embed.get_vector,
+    None skipped; empty sides fall back to zero vectors matching the inferred
+    embedding dimension (128 default). Never raises.
     """
     try:
         import store
@@ -46,59 +104,125 @@ def build_taste(db_path, og_tracks, meta_fn):
         liked = [p for p in plays if (p.get("reward") or 0) >= 1.0]
         disliked = [p for p in plays if (p.get("reward") or 0) < 0]
 
-        pos_session = _vecs_for([p.get("track_id") for p in liked[:5]], meta_fn)
-        pos_all = _vecs_for([p.get("track_id") for p in liked], meta_fn)
-        neg = _vecs_for([p.get("track_id") for p in disliked], meta_fn)
-        og_vecs = _vecs_for(list(og_tracks or []), meta_fn)
+        pos_session = _vecs_for([p.get("track_id") for p in liked[:5]], meta_fn, db_path=db_path)
+        pos_all = _vecs_for([p.get("track_id") for p in liked], meta_fn, db_path=db_path)
+        neg = _vecs_for([p.get("track_id") for p in disliked], meta_fn, db_path=db_path)
+        og_vecs = _vecs_for(list(og_tracks or []), meta_fn, db_path=db_path)
+
+        sample = next((v for group in (pos_session, pos_all, neg, og_vecs) for v in group), None)
+        dim = len(sample) if sample else 128
+        zero = [0.0] * dim
 
         try:
-            session_vec = brain.build_session_vec(pos_session, neg) if pos_session else list(ZERO)
-        except Exception:
-            session_vec = list(ZERO)
+            session_vec = brain.build_session_vec(pos_session, neg) if (pos_session or neg) else list(zero)
+        except Exception as exc:
+            log.warning("build_session_vec(session) failed: %s", exc)
+            session_vec = list(zero)
         try:
-            longtime_vec = brain.build_session_vec(pos_all, neg) if pos_all else list(ZERO)
-        except Exception:
-            longtime_vec = list(ZERO)
+            longtime_vec = brain.build_session_vec(pos_all, neg) if (pos_all or neg) else list(zero)
+        except Exception as exc:
+            log.warning("build_session_vec(longtime) failed: %s", exc)
+            longtime_vec = list(zero)
         try:
             if og_vecs:
                 import numpy as np
 
                 og_vec = np.mean(og_vecs, axis=0).tolist()
             else:
-                og_vec = list(ZERO)
-        except Exception:
-            og_vec = list(ZERO)
+                og_vec = list(zero)
+        except Exception as exc:
+            log.warning("og_vec mean failed: %s", exc)
+            og_vec = list(zero)
         return session_vec, longtime_vec, og_vec
-    except Exception:
+    except Exception as exc:
+        log.warning("build_taste failed: %s", exc)
         return list(ZERO), list(ZERO), list(ZERO)
 
 
-def rank_and_pick(cands, session_vec, meta_fn=None):
-    """Score candidates, chaos-pick, build a reason dict.
+def rank_and_pick(cands, session_vec, meta_fn=None, *,
+                  db_path: str | None = None,
+                  top_pos: dict | None = None,
+                  yt_source: dict | None = None,
+                  recent_artists: set[str] | None = None,
+                  extract_fn=None,
+                  cur_features: dict | None = None,
+                  vibe_sliders: dict[str, float] | None = None,
+                  weights: dict[str, float] | None = None):
+    """Score candidates via self-healing reranker, chaos-pick, and build a receipt.
 
-    yt_rank by order (first = highest), novelty 0.5 default. Returns
-    (pick, reason) or (None, None) on empty input. Never raises.
+    Dynamically re-normalizes weights across whichever modules returned data
+    (galaxy proximity, HTDemucs stems, librosa DSP flow, Custom Vibe Axes /
+    TikTok canary, yt_rank, novelty). Returns (pick, reason) or (None, None).
     """
     try:
         import brain
-        import embed
         import explain
+        import store
+        import vibe_axes
 
         cands = list(cands or [])
         if not cands or not session_vec:
             return None, None
         n = len(cands)
+        dim = len(session_vec)
+        zero = [0.0] * dim
+
+        axes = store.get_vibe_axes(db_path) if db_path else {}
+        use_reranker = bool(extract_fn or cur_features or axes or weights)
+        base_weights = weights or {
+            "galaxy_proximity": 0.45,
+            "stem_match": 0.20,
+            "dsp_flow": 0.15,
+            "vibe_axis": 0.20,
+            "yt_rank": 0.15,
+            "novelty": 0.10,
+        }
+
         scored = []
         for i, c in enumerate(cands):
+            title = c.get("title", "")
+            artist = c.get("artist", "")
+            feat = _get_cached_features(title, artist, db_path=db_path, extract_fn=extract_fn) if use_reranker else None
             try:
-                v = embed.get_vector(c.get("title", ""), c.get("artist", ""))
+                v = (feat or {}).get("master_vec") or _get_cached_vector(title, artist, db_path=db_path)
             except Exception:
                 v = None
             if v is None:
-                v = list(ZERO)
+                v = list(zero)
             yt_rank = 1.0 - (i / n)
+            if recent_artists is None:
+                novelty = 0.5
+            else:
+                artist_key = (artist or "").strip().lower()
+                novelty = 0.2 if (artist_key and artist_key in recent_artists) else 1.0
+
             try:
-                s = brain.score_candidate(v, session_vec, yt_rank, 0.5)
+                if use_reranker:
+                    prox = brain.cosine(v, session_vec)
+                    stems = brain.stem_similarity(
+                        (cur_features or {}).get("stems"),
+                        (feat or {}).get("stems"),
+                    )
+                    dsp_s = brain.dsp_flow_score(
+                        (cur_features or {}).get("dsp"),
+                        (feat or {}).get("dsp"),
+                    )
+                    axis_s = vibe_axes.score_active_axes(v, axes, vibe_sliders)
+                    canary_s = ((feat or {}).get("canary") or {}).get("canary_score")
+                    vibe_sig = axis_s if axis_s is not None else canary_s
+                    s = brain.rerank_candidate(
+                        {
+                            "galaxy_proximity": prox,
+                            "stem_match": stems,
+                            "dsp_flow": dsp_s,
+                            "vibe_axis": vibe_sig,
+                            "yt_rank": yt_rank,
+                            "novelty": novelty,
+                        },
+                        base_weights,
+                    )
+                else:
+                    s = brain.score_candidate(v, session_vec, yt_rank, novelty)
             except Exception:
                 s = yt_rank
             scored.append({**c, "score": s})
@@ -109,13 +233,14 @@ def rank_and_pick(cands, session_vec, meta_fn=None):
         wildcard = pick.get("yt_id") != top.get("yt_id")
         reason = explain.make_reason(
             pick,
-            {"title": top.get("title", "")},
-            {"title": pick.get("artist", "")},
+            top_pos if (top_pos and top_pos.get("title")) else {"title": top.get("title", "")},
+            yt_source if (yt_source and yt_source.get("title")) else {"title": pick.get("artist", "")},
             wildcard,
             pick["score"],
         )
         return pick, reason
-    except Exception:
+    except Exception as exc:
+        log.warning("rank_and_pick failed: %s", exc)
         return None, None
 
 
@@ -130,30 +255,30 @@ def _default_cand_fn(seed_ids, meta_fn):
 
             yt = YTMusic()
             for sid in (seed_ids or [])[:3]:
-                try:
-                    meta = (meta_fn(sid) if meta_fn else None) or {}
-                except Exception:
-                    continue
+                meta = _resolve_meta(sid, meta_fn)
                 q = f"{meta.get('artist', '')} {meta.get('title', '')}".strip()
                 if not q:
                     continue
                 try:
                     res = yt.search(q, filter="songs", limit=1)
-                except Exception:
+                except Exception as exc:
+                    log.debug("YTMusic search failed for %r: %s", q, exc)
                     continue
                 if res and isinstance(res, list) and isinstance(res[0], dict):
                     vid = res[0].get("videoId")
                     if vid:
                         vids.append(vid)
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("YTMusic candidate bridge failed: %s", exc)
         return _c.get_candidates(vids)
-    except Exception:
+    except Exception as exc:
+        log.warning("_default_cand_fn failed: %s", exc)
         return []
 
 
 def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
-               cand_fn=None, desc_fn=None, playlist_id=None):
+               cand_fn=None, desc_fn=None, playlist_id=None,
+               extract_fn=None, vibe_sliders=None):
     """Full queue step. Returns reason dict or None. Never raises.
 
     cand_fn(seed_ids) -> cands injectable (default: ytmusic bridge).
@@ -164,38 +289,99 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
     try:
         import brain
         import explain
+        import store
 
+        seed_list = list(seed_spotify_ids or [])
         try:
-            cands = cand_fn(list(seed_spotify_ids or [])) if cand_fn else _default_cand_fn(seed_spotify_ids, meta_fn)
-        except Exception:
+            cands = cand_fn(seed_list) if cand_fn else _default_cand_fn(seed_list, meta_fn)
+        except Exception as exc:
+            log.warning("Candidate fetch failed: %s", exc)
             cands = []
         if not cands:
             return None
+
+        # Gather play history for repeat filtering, artist novelty, and true receipts.
+        try:
+            plays = store.get_recent(db_path, 200)
+        except Exception:
+            plays = []
+
+        seen_tracks: set[tuple[str, str]] = set()
+        recent_artists: set[str] = set()
+        top_pos_meta = None
+        best_reward = 0.0
+        for p in plays:
+            m = _resolve_meta(p.get("track_id"), meta_fn)
+            t, a = _norm_key(m.get("title", ""), m.get("artist", ""))
+            if t:
+                seen_tracks.add((t, a))
+            if a:
+                recent_artists.add(a)
+            rew = p.get("reward") or 0.0
+            if rew >= 1.0 and rew > best_reward and m.get("title"):
+                best_reward = rew
+                top_pos_meta = m
+
+        for og_item in og_tracks or []:
+            m = _resolve_meta(og_item, meta_fn)
+            t, a = _norm_key(m.get("title", ""), m.get("artist", ""))
+            if t:
+                seen_tracks.add((t, a))
+
+        filtered = [
+            c for c in cands
+            if _norm_key(c.get("title", ""), c.get("artist", "")) not in seen_tracks
+        ]
+        pool = filtered if filtered else cands
+
+        yt_source_meta = _resolve_meta(seed_list[0], meta_fn) if seed_list else None
+        cur_features = None
+        if yt_source_meta and yt_source_meta.get("title"):
+            cur_features = _get_cached_features(
+                yt_source_meta.get("title", ""),
+                yt_source_meta.get("artist", ""),
+                db_path=db_path,
+                extract_fn=extract_fn,
+            )
 
         pick, reason = None, None
         try:
             session_vec, longtime_vec, og_vec = build_taste(db_path, og_tracks, meta_fn)
             final = brain.blend_final(session_vec, longtime_vec, og_vec)
-            pick, reason = rank_and_pick(cands, final, meta_fn)
-        except Exception:
+            pick, reason = rank_and_pick(
+                pool,
+                final,
+                meta_fn,
+                db_path=db_path,
+                top_pos=top_pos_meta,
+                yt_source=yt_source_meta,
+                recent_artists=recent_artists if plays else None,
+                extract_fn=extract_fn,
+                cur_features=cur_features,
+                vibe_sliders=vibe_sliders,
+            )
+        except Exception as exc:
+            log.warning("Ranking failed, falling back to first candidate: %s", exc)
             pick, reason = None, None
         if pick is None:
             # Dumb-candidate fallback: never block the queue on embedding.
-            pick = cands[0]
+            pick = pool[0]
             reason = explain.make_reason(
                 pick,
-                {"title": pick.get("artist", "")},
-                {"title": pick.get("artist", "")},
+                top_pos_meta or {"title": pick.get("artist", "")},
+                yt_source_meta or {"title": pick.get("artist", "")},
                 True,
                 0.0,
             )
 
         mapped = spotify_map.map_to_spotify(sp, pick.get("title", ""), pick.get("artist", ""))
         if mapped is None:
+            log.warning("Could not map candidate to Spotify: %s - %s", pick.get("artist"), pick.get("title"))
             return None
         try:
             sp.add_to_queue(mapped["uri"])
-        except Exception:
+        except Exception as exc:
+            log.warning("sp.add_to_queue failed for %s: %s", mapped["uri"], exc)
             return None
 
         try:
@@ -204,8 +390,9 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                 desc_fn(desc)
             elif playlist_id is not None and hasattr(sp, "playlist_change_details"):
                 sp.playlist_change_details(playlist_id, description=desc)
-        except Exception:
-            pass
+        except Exception as exc:
+            log.debug("Playlist description update failed: %s", exc)
         return reason
-    except Exception:
+    except Exception as exc:
+        log.warning("queue_next unexpected error: %s", exc)
         return None

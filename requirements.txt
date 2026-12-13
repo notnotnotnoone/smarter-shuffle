@@ -2,9 +2,19 @@ spotipy
 ytmusicapi
 requests
 numpy
+pyyaml
 pytest
 umap-learn
-# Optional audio-embedding stack (deterministic stub used if missing):
+
+# Optional serverless deployment (runtime: modal):
+# modal
+
+# Optional local audio stack (toggleable in config.yaml):
+# librosa
+# soundfile
 # torch
 # transformers
-# librosa
+# accelerate
+# muq          # MuQ-MuLan (CC-BY-NC-4.0)
+# bitsandbytes # CUDA 4-bit quantization for NVIDIA Music Flamingo (NVIDIA Noncommercial)
+# demucs       # HTDemucs 4-stem separation

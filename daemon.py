@@ -1,3 +1,8 @@
+import logging
+
+log = logging.getLogger(__name__)
+
+
 def grade_reward(skipped_at_ms, duration_ms: int, replayed: bool) -> float:
     if replayed:
         return 2.5
@@ -57,7 +62,8 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
         iters += 1
         try:
             cur = _parse(sp.current_playback())
-        except Exception:
+        except Exception as exc:
+            log.warning("Spotify playback poll failed (backoff %ss): %s", backoff, exc)
             time.sleep(backoff)
             backoff = min(backoff * 2, 60)
             continue
@@ -95,8 +101,10 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
             reward = 0.0
         try:
             store.log_play(db_path, prev["track_id"], skipped_at, dur, reward)
-        except Exception:
-            pass
+            log.info("Graded %s -> reward=%+.1f (skipped_at=%s, replayed=%s)",
+                     prev["track_id"], reward, skipped_at, replayed)
+        except Exception as exc:
+            log.warning("Failed to log play %s: %s", prev["track_id"], exc)
 
         # Queue next banger only when seed playlist is in context.
         try:
@@ -104,15 +112,17 @@ def poll_loop(sp, seed_playlist_id: str, db_path: str = "store.db",
             triggered = any(seed_playlist_id and seed_playlist_id in c for c in ctx_ids)
             if triggered and queue_fn is not None:
                 reason = queue_fn(prev["track_id"], reward)
+                if reason:
+                    log.info("Queued next track: %s", reason)
                 now = time.monotonic()
                 if reason and desc_fn is not None and (now - last_desc) >= 60:
                     try:
                         desc_fn(reason)
                         last_desc = now
-                    except Exception:
-                        pass
-        except Exception:
-            pass
+                    except Exception as exc:
+                        log.warning("desc_fn failed: %s", exc)
+        except Exception as exc:
+            log.warning("Queue trigger failed: %s", exc)
 
         last = {**cur, "replayed": False}
         time.sleep(interval)

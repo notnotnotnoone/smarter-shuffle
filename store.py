@@ -1,23 +1,184 @@
+import json
 import sqlite3
 
 
 def init_db(path: str):
     con = sqlite3.connect(path)
-    con.execute("CREATE TABLE IF NOT EXISTS plays(track_id TEXT, skipped_at_ms INTEGER, duration_ms INTEGER, reward REAL, ts DATETIME DEFAULT CURRENT_TIMESTAMP)")
-    con.commit(); con.close()
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS plays("
+        "track_id TEXT, skipped_at_ms INTEGER, duration_ms INTEGER, "
+        "reward REAL, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS embeddings("
+        "cache_key TEXT PRIMARY KEY, vector TEXT NOT NULL, "
+        "ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS track_features("
+        "cache_key TEXT PRIMARY KEY, master_vec TEXT, stems TEXT, "
+        "dsp TEXT, critic TEXT, canary TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS vibe_axes("
+        "name TEXT PRIMARY KEY, axis_vec TEXT NOT NULL, "
+        "pos_seeds TEXT, neg_seeds TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    con.commit()
+    con.close()
 
 
 def log_play(path: str, track_id: str, skipped_at_ms, duration_ms: int, reward: float):
     con = sqlite3.connect(path)
-    con.execute("INSERT INTO plays(track_id, skipped_at_ms, duration_ms, reward) VALUES(?,?,?,?)", (track_id, skipped_at_ms, duration_ms, reward))
-    con.commit(); con.close()
+    con.execute(
+        "INSERT INTO plays(track_id, skipped_at_ms, duration_ms, reward) VALUES(?,?,?,?)",
+        (track_id, skipped_at_ms, duration_ms, reward),
+    )
+    con.commit()
+    con.close()
 
 
 def get_recent(path: str, n: int):
-    con = sqlite3.connect(path); con.row_factory = sqlite3.Row
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
     rows = list(con.execute("SELECT * FROM plays ORDER BY rowid DESC LIMIT ?", (n,)))
-    con.close(); return [dict(r) for r in rows]
+    con.close()
+    return [dict(r) for r in rows]
 
 
 def get_all(path: str):
     return get_recent(path, 100000)
+
+
+def get_embedding(path: str, cache_key: str) -> list[float] | None:
+    try:
+        con = sqlite3.connect(path)
+        row = con.execute(
+            "SELECT vector FROM embeddings WHERE cache_key = ?", (cache_key,)
+        ).fetchone()
+        con.close()
+        if not row:
+            return None
+        vec = json.loads(row[0])
+        return vec if isinstance(vec, list) else None
+    except Exception:
+        return None
+
+
+def put_embedding(path: str, cache_key: str, vector: list[float]) -> None:
+    try:
+        con = sqlite3.connect(path)
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS embeddings("
+            "cache_key TEXT PRIMARY KEY, vector TEXT NOT NULL, "
+            "ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+        )
+        con.execute(
+            "INSERT OR REPLACE INTO embeddings(cache_key, vector, ts) "
+            "VALUES(?, ?, CURRENT_TIMESTAMP)",
+            (cache_key, json.dumps(vector)),
+        )
+        con.commit()
+        con.close()
+    except Exception:
+        pass
+
+
+def get_track_features(path: str, cache_key: str) -> dict | None:
+    try:
+        con = sqlite3.connect(path)
+        row = con.execute(
+            "SELECT master_vec, stems, dsp, critic, canary FROM track_features WHERE cache_key = ?",
+            (cache_key,),
+        ).fetchone()
+        con.close()
+        if not row:
+            return None
+        return {
+            "master_vec": json.loads(row[0]) if row[0] else None,
+            "stems": json.loads(row[1]) if row[1] else None,
+            "dsp": json.loads(row[2]) if row[2] else None,
+            "critic": json.loads(row[3]) if row[3] else None,
+            "canary": json.loads(row[4]) if row[4] else None,
+        }
+    except Exception:
+        return None
+
+
+def put_track_features(path: str, cache_key: str, features: dict) -> None:
+    try:
+        con = sqlite3.connect(path)
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS track_features("
+            "cache_key TEXT PRIMARY KEY, master_vec TEXT, stems TEXT, "
+            "dsp TEXT, critic TEXT, canary TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+        )
+        master_vec = features.get("master_vec")
+        con.execute(
+            "INSERT OR REPLACE INTO track_features("
+            "cache_key, master_vec, stems, dsp, critic, canary, ts) "
+            "VALUES(?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+            (
+                cache_key,
+                json.dumps(master_vec) if master_vec is not None else None,
+                json.dumps(features.get("stems")) if features.get("stems") else None,
+                json.dumps(features.get("dsp")) if features.get("dsp") else None,
+                json.dumps(features.get("critic")) if features.get("critic") else None,
+                json.dumps(features.get("canary")) if features.get("canary") else None,
+            ),
+        )
+        # Keep the lightweight embeddings table in sync when master_vec is present.
+        if master_vec is not None:
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS embeddings("
+                "cache_key TEXT PRIMARY KEY, vector TEXT NOT NULL, "
+                "ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+            )
+            con.execute(
+                "INSERT OR REPLACE INTO embeddings(cache_key, vector, ts) "
+                "VALUES(?, ?, CURRENT_TIMESTAMP)",
+                (cache_key, json.dumps(master_vec)),
+            )
+        con.commit()
+        con.close()
+    except Exception:
+        pass
+
+
+def put_vibe_axis(path: str, name: str, axis_vec: list[float], pos_seeds=None, neg_seeds=None) -> None:
+    try:
+        con = sqlite3.connect(path)
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS vibe_axes("
+            "name TEXT PRIMARY KEY, axis_vec TEXT NOT NULL, "
+            "pos_seeds TEXT, neg_seeds TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
+        )
+        con.execute(
+            "INSERT OR REPLACE INTO vibe_axes(name, axis_vec, pos_seeds, neg_seeds, ts) "
+            "VALUES(?, ?, ?, ?, CURRENT_TIMESTAMP)",
+            (
+                name,
+                json.dumps(axis_vec),
+                json.dumps(pos_seeds or []),
+                json.dumps(neg_seeds or []),
+            ),
+        )
+        con.commit()
+        con.close()
+    except Exception:
+        pass
+
+
+def get_vibe_axes(path: str) -> dict[str, list[float]]:
+    try:
+        con = sqlite3.connect(path)
+        rows = con.execute("SELECT name, axis_vec FROM vibe_axes").fetchall()
+        con.close()
+        out: dict[str, list[float]] = {}
+        for name, raw in rows:
+            vec = json.loads(raw)
+            if isinstance(vec, list):
+                out[name] = vec
+        return out
+    except Exception:
+        return {}

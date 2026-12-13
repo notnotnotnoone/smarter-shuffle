@@ -5,8 +5,11 @@ Never block the queue: all network/model failures return None and the
 caller queues a dumb candidate instead. No LLM anywhere.
 """
 
+import logging
 import os
 import tempfile
+
+log = logging.getLogger(__name__)
 
 _CACHE = {}
 
@@ -44,14 +47,16 @@ def fetch_deezer_preview(title: str, artist: str) -> str | None:
         url = data[0].get("preview")
         if not url:
             return None
-        p = _tmp(".mp3")
         dl = requests.get(url, timeout=10)
         if dl.status_code != 200:
+            log.debug("Deezer preview HTTP %s for %s - %s", dl.status_code, artist, title)
             return None
+        p = _tmp(".mp3")
         with open(p, "wb") as f:
             f.write(dl.content)
         return p
-    except Exception:
+    except Exception as exc:
+        log.debug("Deezer preview fetch failed for %s - %s: %s", artist, title, exc)
         return None
 
 
@@ -87,18 +92,23 @@ def embed_preview(mp3_path: str) -> list[float] | None:
     instead of collapsing to zeros. Real MuQ swap-in: replace _MODEL block.
     """
     global _MODEL
+    if not mp3_path or not os.path.isfile(mp3_path):
+        return None
     try:
         import hashlib
         import random as _r
         # Try real model if installed (optional, never required).
+        # Decode audio before loading the model so invalid/stub files never
+        # trigger a multi-hundred-MB HuggingFace download.
         try:
+            import librosa  # type: ignore
+            y, sr = librosa.load(mp3_path, sr=48000, mono=True, duration=30)
             from transformers import ClapModel, ClapProcessor  # type: ignore
-            import torch, librosa  # type: ignore
+            import torch  # type: ignore
             if _MODEL is None:
                 _MODEL = (ClapModel.from_pretrained("laion/clap-htsat-unfused"),
                           ClapProcessor.from_pretrained("laion/clap-htsat-unfused"))
             model, proc = _MODEL
-            y, sr = librosa.load(mp3_path, sr=48000, mono=True, duration=30)
             inp = proc(audios=y, return_tensors="pt", sampling_rate=48000)
             with torch.no_grad():
                 v = model.get_audio_features(**inp)[0].tolist()
@@ -106,10 +116,12 @@ def embed_preview(mp3_path: str) -> list[float] | None:
         except Exception:
             pass
         # Deterministic per-file pseudo-vector: stable across runs, distinct per track.
-        h = hashlib.md5(open(mp3_path, "rb").read()[:65536]).hexdigest()
+        with open(mp3_path, "rb") as f:
+            h = hashlib.md5(f.read(65536)).hexdigest()
         rng = _r.Random(h)
         return [rng.uniform(-1, 1) for _ in range(128)]
-    except Exception:
+    except Exception as exc:
+        log.debug("embed_preview failed for %s: %s", mp3_path, exc)
         return None
 
 

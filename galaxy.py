@@ -7,7 +7,7 @@ Never raises: on total failure writes [].
 
 
 
-def dump_vectors(tracks, path: str = "galaxy.json"):
+def dump_vectors(tracks, path: str = "galaxy.json", model_path: str | None = None):
     import json
 
     tracks = list(tracks or [])
@@ -24,27 +24,34 @@ def dump_vectors(tracks, path: str = "galaxy.json"):
         X = np.array([list(t["vector"]) for t in tracks], dtype=float)
         n = len(tracks)
         pts = None
+        fitted_model = None
         if n >= 2:
             try:
                 import umap
 
-                pts = umap.UMAP(
+                fitted_model = umap.UMAP(
                     n_components=3,
                     n_neighbors=min(max(n - 1, 2), 15),
                     min_dist=0.1,
                     random_state=42,
-                ).fit_transform(X)
+                )
+                pts = fitted_model.fit_transform(X)
+                if model_path:
+                    _save_model(fitted_model, model_path)
             except Exception:
                 pts = None
+                fitted_model = None
         if pts is None and n >= 2:
             try:
                 Xc = X - X.mean(axis=0)
-                U, S, _ = np.linalg.svd(Xc, full_matrices=False)
+                U, S, Vt = np.linalg.svd(Xc, full_matrices=False)
                 k = min(3, U.shape[1])
                 P = U[:, :k] * S[:k]
                 if k < 3:
                     P = np.hstack([P, np.zeros((n, 3 - k))])
                 pts = P
+                if model_path:
+                    _save_model({"kind": "pca", "mean": X.mean(axis=0), "components": Vt[:k]}, model_path)
             except Exception:
                 pts = None
         if pts is None:
@@ -72,3 +79,35 @@ def dump_vectors(tracks, path: str = "galaxy.json"):
                 _j.dump([], f)
         except Exception:
             pass
+
+
+def _save_model(model, model_path: str) -> None:
+    try:
+        import pickle
+
+        with open(model_path, "wb") as f:
+            pickle.dump(model, f)
+    except Exception:
+        pass
+
+
+def transform_new_track(vector: list[float], model_path: str) -> tuple[float, float, float] | None:
+    """Drop a newly embedded track into an existing 3D galaxy without refitting."""
+    try:
+        import pickle
+        import numpy as np
+
+        with open(model_path, "rb") as f:
+            model = pickle.load(f)
+        arr = np.array([list(vector)], dtype=float)
+        if isinstance(model, dict) and model.get("kind") == "pca":
+            centered = arr - model["mean"]
+            proj = centered @ model["components"].T
+            coords = proj[0].tolist()
+            while len(coords) < 3:
+                coords.append(0.0)
+            return float(coords[0]), float(coords[1]), float(coords[2])
+        proj = model.transform(arr)[0].tolist()
+        return float(proj[0]), float(proj[1]), float(proj[2])
+    except Exception:
+        return None

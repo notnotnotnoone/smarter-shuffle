@@ -1,0 +1,30 @@
+# Spotify Algo — Fuse-Box Configuration
+# Flip runtime between "local" (laptop/desktop) and "modal" (cloud serverless),
+# and toggle any pipeline module on/off independently. The reranker automatically
+# re-normalizes weights across whichever modules are enabled.
+
+runtime: local  # "local" | "modal"
+
+pipeline:
+  mulan: true          # Core audio+text embeddings (MuQ-MuLan -> LAION-CLAP -> stub)
+  flamingo: false      # Audio critic + lyric/meme JSON (nvidia/music-flamingo-2601-hf)
+  demucs: false        # 4-stem split (vocals, drums, bass, other) via HTDemucs
+  dsp: true            # librosa BPM, musical key, and loudness (CPU, ~0.2s)
+  tiktok_canary: true  # Deezer "slowed + reverb" canary + optional Last.fm tags
+  vibe_axes: true      # Custom vector-math steering sliders
+
+modal:
+  app_name: spotify-algo
+  volume_name: spotify-algo-cache
+  gpu: T4
+  cpu_cores: 4
+  scaledown_window: 60
+  idle_shutdown_minutes: 10
+
+weights:
+  galaxy_proximity: 0.45
+  stem_match: 0.20
+  dsp_flow: 0.15
+  vibe_axis: 0.20
+  yt_rank: 0.15
+  novelty: 0.10
