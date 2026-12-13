@@ -30,6 +30,23 @@ def song_key(title: str, artist: str) -> tuple[str, str]:
 _norm_key = song_key
 
 
+def make_is_known(known: dict, db_path: str, seen_tracks: set):
+    """is_known(title, artist, tid=None): a song you have or have already heard."""
+    import store
+
+    try:
+        heard_ids = {p.get("track_id") for p in store.get_all(db_path)}
+    except Exception:
+        heard_ids = set()
+
+    def is_known(title, artist, tid=None):
+        key = song_key(title, artist)
+        return (tid in known["ids"] or tid in heard_ids
+                or key in known["songs"] or key in seen_tracks)
+
+    return is_known
+
+
 def _get_cached_features(
     title: str,
     artist: str,
@@ -350,15 +367,7 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
                 seen_tracks.add((t, a))
 
         known = known if known is not None else {"ids": set(), "songs": set()}
-        try:
-            heard_ids = {p.get("track_id") for p in store.get_all(db_path)}
-        except Exception:
-            heard_ids = set()
-
-        def is_known(title, artist, tid=None):
-            key = song_key(title, artist)
-            return (tid in known["ids"] or tid in heard_ids
-                    or key in known["songs"] or key in seen_tracks)
+        is_known = make_is_known(known, db_path, seen_tracks)
 
         pool = [c for c in cands if not is_known(c.get("title", ""), c.get("artist", ""))]
         if not pool:

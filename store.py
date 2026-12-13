@@ -25,8 +25,52 @@ def init_db(path: str):
         "pos_seeds TEXT, neg_seeds TEXT, ts DATETIME DEFAULT CURRENT_TIMESTAMP)"
     )
     con.execute("CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS pool("
+        "track_id TEXT PRIMARY KEY, side TEXT, band TEXT, title TEXT, artist TEXT, "
+        "uri TEXT, via TEXT, born_plays INTEGER, created REAL)"
+    )
     con.commit()
     con.close()
+
+
+POOL_COLUMNS = ("track_id", "side", "band", "title", "artist", "uri", "via",
+                "born_plays", "created")
+
+
+def pool_add(path: str, entry: dict) -> bool:
+    """False if that track is already pooled."""
+    con = sqlite3.connect(path)
+    cur = con.execute(
+        f"INSERT OR IGNORE INTO pool({', '.join(POOL_COLUMNS)}) "
+        f"VALUES({', '.join('?' * len(POOL_COLUMNS))})",
+        [entry[c] for c in POOL_COLUMNS],
+    )
+    con.commit()
+    con.close()
+    return cur.rowcount == 1
+
+
+def pool_list(path: str) -> list[dict]:
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
+    rows = [dict(r) for r in con.execute("SELECT * FROM pool ORDER BY rowid")]
+    con.close()
+    return rows
+
+
+def pool_remove(path: str, track_id: str) -> None:
+    con = sqlite3.connect(path)
+    con.execute("DELETE FROM pool WHERE track_id = ?", (track_id,))
+    con.commit()
+    con.close()
+
+
+def play_count(path: str) -> int:
+    con = sqlite3.connect(path)
+    n = con.execute("SELECT COUNT(*) FROM plays").fetchone()[0]
+    con.close()
+    return n
 
 
 def get_setting(path: str, name: str) -> str | None:
