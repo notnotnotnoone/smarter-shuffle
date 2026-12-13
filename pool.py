@@ -126,7 +126,7 @@ class Filler:
             try:
                 picks = self.old_fn(
                     self.known.get("library") or [], store.last_played(self.db_path),
-                    session_ids, self.now_fn(), n=deficit * 3,
+                    session_ids | self.known.get("session", set()), self.now_fn(), n=deficit * 3,
                     # Sampling is what costs analysis time, so scale it to the gap.
                     sample=min(24, deficit * 3), vec_fn=self._warm, taste_vec=taste_vec)
                 for song in picks:

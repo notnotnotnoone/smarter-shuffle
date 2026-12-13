@@ -455,6 +455,7 @@ def queue_next(sp, db_path, seed_spotify_ids, og_tracks, meta_fn,
             log.warning("sp.add_to_queue failed for %s: %s", mapped["uri"], exc)
             return None
         # Don't queue it again before it has played.
+        known.setdefault("session", set()).add(mapped.get("id"))
         known["ids"].add(mapped.get("id"))
         known["songs"].add(song_key(mapped.get("title", ""), mapped.get("artist", "")))
 
@@ -523,9 +524,11 @@ def queue_from_pool(sp, db_path, controls, taste_vec, cur_features, weights: dic
         heard = store.last_played(db_path)
         now = time.time()
         entries = []
+        session = (known or {}).get("session", set())
         for e in store.pool_list(db_path):
             if e["side"] == "old":
-                stale = now - heard.get(e["track_id"], 0) < OLD_REST_SECONDS
+                stale = (e["track_id"] in session
+                         or now - heard.get(e["track_id"], 0) < OLD_REST_SECONDS)
             else:
                 stale = e["track_id"] in heard or bool(known) and (
                     e["track_id"] in known["ids"]
@@ -559,6 +562,7 @@ def queue_from_pool(sp, db_path, controls, taste_vec, cur_features, weights: dic
         if known is not None:
             known["ids"].add(pick["track_id"])
             known["songs"].add(song_key(pick["title"], pick["artist"]))
+            known.setdefault("session", set()).add(pick["track_id"])
 
         reason = explain.make_pool_reason(pick, pick["score"], pick["dsp_flow"])
         if on_decision is not None:

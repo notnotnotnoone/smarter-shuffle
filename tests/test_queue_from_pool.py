@@ -116,3 +116,15 @@ def test_playlist_desc_copy_for_each_side():
         {**entry, "side": "old", "band": "old", "via": "last heard 5 days ago"}, 0.8, None)
     assert explain.to_playlist_desc(old) == "Old favorite: Song by Band — last heard 5 days ago."
     assert len(explain.to_playlist_desc({**old, "track": "x" * 400})) == 300
+
+
+def test_old_song_queued_this_session_is_not_queued_again(tmp_path):
+    db, c = setup(tmp_path, ("old1", "old", None), blend=1.0)
+    sp, known = SP(), {"ids": set(), "songs": set()}
+    queue(db, c, sp, known=known)
+    # The filler can re-add it before it has played (no play logged yet).
+    store.pool_add(db, {"track_id": "old1", "side": "old", "band": "old", "title": "old1",
+                        "artist": "art", "uri": "uri-old1", "via": "v", "born_plays": 0,
+                        "created": time.time()})
+    assert queue(db, c, sp, known=known, fallback=lambda: None) is None
+    assert sp.queued == ["uri-old1"] and pooled(db) == set()

@@ -81,33 +81,42 @@ def _deezer_tracks(items, band, via) -> list[dict]:
             for t in items if t.get("title")]
 
 
+def _mid_lastfm(fetch, key, artist, limit) -> list[dict]:
+    first = _similar(fetch, key, artist)
+    second = [n for a in first[:3] for n in _similar(fetch, key, a)]
+    names = [n for n in dict.fromkeys(first + second) if n.lower() != artist.lower()]
+    random.shuffle(names)
+    out: list[dict] = []
+    for name in names:
+        if len(out) >= limit:
+            break
+        for t in _lastfm(fetch, key, "artist.gettoptracks", "toptracks", "track",
+                         artist=name, limit=3)[:3]:
+            out.append(_found(t["name"], name, "mid", f"similar to {artist}"))
+    return out
+
+
+def _mid_deezer(fetch, artist, limit) -> list[dict]:
+    me = _deezer(fetch, "/search/artist", q=artist, limit=1)
+    out: list[dict] = []
+    if me:
+        for other in _deezer(fetch, f"/artist/{me[0]['id']}/related"):
+            if len(out) >= limit:
+                break
+            top = _deezer(fetch, f"/artist/{other['id']}/top", limit=3)
+            out += _deezer_tracks(top[:3], "mid", f"similar to {artist}")
+    return out
+
+
 def mid(artist: str, limit: int = 20, http_get=None, api_key: str | None = None) -> list[dict]:
     fetch, key = _client(http_get, api_key)
-    via = f"similar to {artist}"
-    out: list[dict] = []
     try:
-        if key:
-            first = _similar(fetch, key, artist)
-            second = [n for a in first[:3] for n in _similar(fetch, key, a)]
-            names = [n for n in dict.fromkeys(first + second) if n.lower() != artist.lower()]
-            random.shuffle(names)
-            for name in names:
-                if len(out) >= limit:
-                    break
-                for t in _lastfm(fetch, key, "artist.gettoptracks", "toptracks", "track",
-                                 artist=name, limit=3)[:3]:
-                    out.append(_found(t["name"], name, "mid", via))
-        else:
-            me = _deezer(fetch, "/search/artist", q=artist, limit=1)
-            if me:
-                for other in _deezer(fetch, f"/artist/{me[0]['id']}/related"):
-                    if len(out) >= limit:
-                        break
-                    top = _deezer(fetch, f"/artist/{other['id']}/top", limit=3)
-                    out += _deezer_tracks(top[:3], "mid", via)
+        out = _mid_lastfm(fetch, key, artist, limit) if key else []
+        # A bad key or a Last.fm outage must not leave the band empty.
+        return (out or _mid_deezer(fetch, artist, limit))[:limit]
     except Exception as exc:
         log.debug("mid source failed for %s: %s", artist, exc)
-    return out[:limit]
+        return []
 
 
 def _usable_tag(tag: str) -> bool:
@@ -163,7 +172,8 @@ def _far_deezer(fetch, artist, limit) -> list[dict]:
 def far(artist: str, limit: int = 15, http_get=None, api_key: str | None = None) -> list[dict]:
     fetch, key = _client(http_get, api_key)
     try:
-        return _far_lastfm(fetch, key, artist, limit) if key else _far_deezer(fetch, artist, limit)
+        out = _far_lastfm(fetch, key, artist, limit) if key else []
+        return out or _far_deezer(fetch, artist, limit)
     except Exception as exc:
         log.debug("far source failed for %s: %s", artist, exc)
         return []

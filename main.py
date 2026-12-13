@@ -164,6 +164,8 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     store.init_db(db_path)
     controls = controls or Controls(db_path, cfg.discovery)
     known = known_songs(sp, seed_playlist_id)
+    # Heard or queued this run: not to come back as an "old favorite".
+    known.setdefault("session", set())
     og = known["seed_ids"][:50]
     log.info("%d songs you already have; new picks will skip them", len(known["ids"]))
     meta = _meta_fn(sp)
@@ -171,14 +173,14 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     filler = pool.Filler(sp, db_path, cfg.discovery, known, extract_fn=extract_fn, meta_fn=meta)
     start_plays = store.play_count(db_path)
     # Written on the filler thread, read on the queue path, so queuing never waits.
-    state = {"now": None, "taste": None, "features": None}
+    state = {"now": None, "taste": None}
 
     def context():
         now = state["now"]
         if not now or controls.paused:
             return None
         state["taste"] = brain.blend_final(*pipeline.build_taste(db_path, og, meta))
-        state["features"] = pipeline._get_cached_features(
+        pipeline._get_cached_features(
             now["title"], now["artist"], db_path=db_path, extract_fn=extract_fn)
         session = store.get_recent(db_path, max(0, store.play_count(db_path) - start_plays))
         artists = {meta(p["track_id"]).get("artist", "") for p in store.get_recent(db_path, 10)}
@@ -197,6 +199,8 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
                    "artist": arts[0].get("name", "")}
         changed = now and (not state["now"] or now["id"] != state["now"]["id"])
         state["now"] = now
+        if now:
+            known["session"].add(now["id"])
         if changed:
             filler.kick()
         if on_tick is not None:
@@ -230,8 +234,11 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
                                        known=known, chaos=0.0)
 
         taste = pipeline.steer(state["taste"], target_fn() if target_fn else None)
+        # The pick follows the song playing now, so read that one's analysis (cache only).
+        now = state["now"]
+        features = store.get_track_features(db_path, f"{now['artist']} - {now['title']}") if now else None
         reason = pipeline.queue_from_pool(
-            sp, db_path, controls, taste, state["features"], cfg.weights.as_dict(),
+            sp, db_path, controls, taste, features, cfg.weights.as_dict(),
             known=known, fallback=live, on_decision=decided)
         filler.kick()
         return reason
@@ -254,6 +261,12 @@ def run(seed_playlist_id: str, db_path: str = "store.db", stop_event=None,
     log.info("Starting daemon for seed playlist %s (%d OG tracks)", seed_playlist_id, len(og))
     bot = remote_discord.start_from_env(
         os.environ, controls, remote_discord.Actions(sp, db_path), status)
+    if controls.paused:
+        if bot is None:
+            controls.set_paused(False)
+            log.warning("Resumed: queuing was paused from Discord, and there is no remote to resume it")
+        else:
+            log.warning("Queuing is paused; send /resume in Discord")
     filler.start(context)
     try:
         daemon.poll_loop(sp, seed_playlist_id, db_path=db_path,

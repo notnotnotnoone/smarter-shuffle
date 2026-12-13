@@ -128,3 +128,16 @@ def test_kick_fills_on_a_background_thread(tmp_path):
     finally:
         f.stop()
     assert len(store.pool_list(db)) == 28
+
+
+def test_old_chooser_is_told_what_was_queued_this_session(tmp_path):
+    seen = []
+
+    def old_fn(lib, last, session, now, **kw):
+        seen.append(session)
+        return []
+
+    db, f = filler(tmp_path, old_fn=old_fn,
+                   known={"ids": set(), "songs": set(), "library": [], "session": {"q1"}})
+    f.fill_once({"title": "seed", "artist": "me"}, None, {"p1"}, set())
+    assert seen == [{"p1", "q1"}]

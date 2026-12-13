@@ -93,3 +93,13 @@ def test_every_source_swallows_errors():
     assert sources.far("a", http_get=boom, api_key="k") == []
     assert sources.mid("a", http_get=boom, api_key="") == []
     assert sources.far("a", http_get=boom, api_key="") == []
+
+
+def test_a_lastfm_key_that_returns_nothing_falls_back_to_deezer():
+    def get(url, params):
+        if "audioscrobbler" in url:
+            return {"error": 10, "message": "Invalid API key"}
+        return fake_deezer(url, params)
+
+    assert sources.mid("A", http_get=get, api_key="typo")[0]["artist"] == "B"
+    assert sources.far("A", http_get=get, api_key="typo")[0]["via"] == "genre Jazz"

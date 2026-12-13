@@ -148,3 +148,48 @@ def test_pool_decisions_explain_themselves(tmp_path):
     engine.on_decision([pick], pick, {"id": "t1", "title": "Song", "artist": "Band"}, reason)
     assert engine.last_decision["reason_text"] == "Far jump via tag shoegaze — Song by Band."
     assert engine.last_decision["chosen"]["track_id"] == "t1"
+
+
+def test_transition_is_scored_from_the_song_now_playing(tmp_path, monkeypatch):
+    got, sessions = [], []
+
+    def from_pool(sp, db, controls, taste, features, weights, **kw):
+        got.append(features)
+        sessions.append(set(kw["known"]["session"]))
+
+    monkeypatch.setattr(pipeline, "queue_from_pool", from_pool)
+
+    def drive(kw, filler):
+        db = str(tmp_path / "s.db")
+        store.put_track_features(db, "me - a", {"dsp": {"bpm": 70}})
+        store.put_track_features(db, "me - b", {"dsp": {"bpm": 150}})
+        kw["on_tick"](playback("a"))
+        filler.get_context()
+        kw["on_tick"](playback("b"))  # the filler has not run for b yet
+        kw["queue_fn"]("a", 1.0)
+
+    run_engine(tmp_path, monkeypatch, drive)
+    assert got[0]["dsp"] == {"bpm": 150}
+    assert sessions[0] == {"a", "b"}
+
+
+def test_a_saved_pause_is_lifted_when_no_remote_can_resume_it(tmp_path, monkeypatch):
+    monkeypatch.delenv("DISCORD_BOT_TOKEN", raising=False)
+    controls = Controls(str(tmp_path / "s.db"), DiscoveryConfig())
+    controls.set_paused(True)
+    run_engine(tmp_path, monkeypatch, lambda kw, filler: None, controls=controls)
+    assert controls.paused is False
+
+
+def test_a_saved_pause_is_kept_when_the_remote_is_there(tmp_path, monkeypatch):
+    import remote_discord
+
+    class Bot:
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(remote_discord, "start_from_env", lambda *a: Bot())
+    controls = Controls(str(tmp_path / "s.db"), DiscoveryConfig())
+    controls.set_paused(True)
+    run_engine(tmp_path, monkeypatch, lambda kw, filler: None, controls=controls)
+    assert controls.paused is True
