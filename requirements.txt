@@ -4,7 +4,14 @@ requests
 numpy
 pytest
 umap-learn
-# Optional audio-embedding stack (deterministic stub used if missing):
+pyyaml
+# Optional audio-embedding & audio-forensics stack (deterministic stubs used if missing):
 # torch
+# torchaudio
 # transformers
+# accelerate
+# bitsandbytes
+# muq
+# demucs
 # librosa
+# modal

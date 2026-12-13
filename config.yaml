@@ -1,0 +1,34 @@
+runtime: local  # "local" (laptop/desktop) | "modal" (cloud serverless)
+
+pipeline:
+  mulan: true          # Core 3D galaxy coordinates (turn off = pure metadata/BPM)
+  flamingo: false      # Audio critic + lyric/meme JSON (heavyweight, ~6GB 4-bit VRAM)
+  demucs: false        # 4-stem split for drum/bass/vocal matching (optional flex)
+  dsp: true            # librosa BPM, key, loudness (basically free)
+  tiktok_canary: true  # Deezer "slowed + reverb" check + Last.fm tags
+  vibe_axes: true      # Custom vector-math sliders
+
+audio:
+  allow_yt_dlp: false  # Only enable for local home-Wi-Fi backfills (datacenters get blocked)
+  sample_rate: 24000
+  duration_sec: 30
+
+blending:
+  audio_weight: 0.75   # MuQ-MuLan audio weight in Master Vector
+  text_weight: 0.25    # Music Flamingo critic summary weight in Master Vector
+
+reranker:
+  top_k: 50
+  chaos: 0.2
+  weights:
+    galaxy_proximity: 0.45
+    stem_match: 0.20
+    dsp_flow: 0.15
+    vibe_axis: 0.20
+
+modal:
+  app_name: spotify-galaxy-recommender
+  volume_name: spotify-galaxy-vol
+  gpu: T4
+  scaledown_window: 60
+  idle_shutoff_sec: 300
