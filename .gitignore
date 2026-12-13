@@ -1,4 +1,9 @@
 .env
+.cache*
+spotify-algo-config.json
+*.db
+*.pkl
+galaxy.json
 __pycache__/
 .pytest_cache/
 frontend/node_modules/

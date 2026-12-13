@@ -13,27 +13,35 @@ Architecture:
    fetches 30s preview via Deezer -> iTunes (never yt-dlp in datacenter), extracts
    features, saves into the Modal Volume SQLite DB, and goes straight back to sleep.
 
-Deploy:
-    modal secret create spotify-algo-secrets \
-        SPOTIFY_CLIENT_ID=... SPOTIFY_CLIENT_SECRET=... \
-        SPOTIFY_REDIRECT_URI=... SEED_PLAYLIST_ID=... \
-        SPOTIFY_REFRESH_TOKEN=...
-    modal deploy modal_app.py
+Set up and deploy (guided, safe to re-run):
+    python setup_modal.py
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 
 import modal
 
+# In Modal containers the project is mounted at /root/app, not next to this file.
+APP_DIR = "/root/app" if os.path.isdir("/root/app") else os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, APP_DIR)
+
 from config import load_config
+
+# Never upload secrets, tokens, local data, or build output into the image.
+IGNORE = [
+    ".env*", ".cache*", "spotify-algo-config.json", "*.db", "*.pkl", "galaxy.json",
+    ".git", ".worktrees", "frontend", "build", "dist", ".venv", "venv",
+    "**/__pycache__",
+]
 
 log = logging.getLogger(__name__)
 
-CFG = load_config("config.yaml")
+CFG = load_config(os.path.join(APP_DIR, "config.yaml"))
 VOLUME_MOUNT = "/cache"
 DB_PATH = f"{VOLUME_MOUNT}/store.db"
 HF_CACHE = f"{VOLUME_MOUNT}/hf"
@@ -46,7 +54,7 @@ spotify_secret = modal.Secret.from_name("spotify-algo-secrets")
 cpu_poller_image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install("spotipy", "ytmusicapi", "requests", "numpy", "pyyaml")
-    .add_local_dir(".", remote_path="/root/app", ignore=["frontend", ".git", "__pycache__", ".venv", "venv"])
+    .add_local_dir(APP_DIR, remote_path="/root/app", ignore=IGNORE)
 )
 
 # Heavier extractor image (CPU-only lean mode OR T4 GPU overkill mode).
@@ -66,7 +74,7 @@ extractor_image = (
     .apt_install("ffmpeg")
     .pip_install(*extractor_packages)
     .env({"HF_HOME": HF_CACHE, "TORCH_HOME": f"{VOLUME_MOUNT}/torch"})
-    .add_local_dir(".", remote_path="/root/app", ignore=["frontend", ".git", "__pycache__", ".venv", "venv"])
+    .add_local_dir(APP_DIR, remote_path="/root/app", ignore=IGNORE)
 )
 
 
@@ -258,4 +266,7 @@ def check_spotify_watcher():
     sp = _build_modal_spotify()
     pb = sp.current_playback()
     if pb and pb.get("is_playing"):
-        run_active_poller.spawn()
+        # One poller at a time: extra spawns would queue up and each bill idle minutes.
+        stats = run_active_poller.get_current_stats()
+        if not stats.backlog and not stats.num_total_runners:
+            run_active_poller.spawn()

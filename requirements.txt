@@ -6,7 +6,7 @@ pyyaml
 pytest
 umap-learn
 
-# Optional serverless deployment (runtime: modal):
+# Optional serverless deployment (python setup_modal.py installs this):
 # modal
 
 # Optional local audio stack (toggleable in config.yaml):
