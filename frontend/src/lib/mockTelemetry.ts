@@ -9,125 +9,199 @@ import type {
   VibeSphere,
 } from "../types/atlas";
 
-const SPHERE_SEEDS: Array<{
+interface ClusterSeed {
   cx: number;
   cy: number;
   radius: number;
+  count: number;
   tint: string;
-  tracks: Array<[string, string]>;
-}> = [
+  coreTracks: Array<[string, string]>;
+  extraArtists: string[];
+  extraWords: string[];
+}
+
+// 6 organically sized, well-separated clusters across a wider [-1.45, +1.45] x [-1.05, +1.05] world
+const CLUSTER_SEEDS: ClusterSeed[] = [
   {
-    cx: -0.56,
-    cy: 0.42,
-    radius: 0.30,
-    tint: "#2e7bff", // Studio/0 deep blue (--spec-1)
-    tracks: [
+    cx: -0.92,
+    cy: 0.52,
+    radius: 0.32,
+    count: 46,
+    tint: "#2e7bff", // deep blue
+    coreTracks: [
       ["Midnight City", "M83"],
       ["Nightcall", "Kavinsky"],
       ["Resonance", "HOME"],
       ["Sunset", "The Midnight"],
       ["A Real Hero", "College"],
       ["Tech Noir", "GUNSHIP"],
-      ["Days of Thunder", "The Midnight"],
       ["Odyssey", "HOME"],
       ["Turbo Killer", "Carpenter Brut"],
+      ["Veridis Quo", "Daft Punk"],
+      ["Something About Us", "Daft Punk"],
     ],
+    extraArtists: ["Timecop1983", "FM-84", "Chromatics", "Kavinsky", "Com Truise", "Daft Punk", "M83"],
+    extraWords: ["Neon", "Drive", "VHS", "Horizon", "Pulse", "Afterglow", "Chrome", "Static", "Mirage", "Velvet"],
   },
   {
-    cx: 0.52,
-    cy: 0.44,
-    radius: 0.29,
-    tint: "#18c9a8", // Studio/0 teal (--spec-4)
-    tracks: [
+    cx: 0.78,
+    cy: 0.58,
+    radius: 0.28,
+    count: 34,
+    tint: "#18c9a8", // teal
+    coreTracks: [
       ["Holocene", "Bon Iver"],
       ["Motion Sickness", "Phoebe Bridgers"],
-      ["Re: Stacks", "Bon Iver"],
+      ["Space Song", "Beach House"],
       ["Myth", "Beach House"],
       ["Apocalypse", "Cigarettes After Sex"],
       ["Angeles", "Elliott Smith"],
-      ["Space Song", "Beach House"],
-      ["Skinny Love", "Bon Iver"],
       ["Cherry Wine", "Hozier"],
+      ["Re: Stacks", "Bon Iver"],
     ],
+    extraArtists: ["Bon Iver", "Phoebe Bridgers", "Beach House", "Sufjan Stevens", "Fleet Foxes", "Big Thief"],
+    extraWords: ["Cedar", "Winter", "Porch", "Glass", "Hollow", "Paper", "Creek", "Moth", "Linen", "Drift"],
   },
   {
-    cx: 0.04,
-    cy: -0.04,
-    radius: 0.27,
-    tint: "#3ba8ff", // Studio/0 sky (--spec-2)
-    tracks: [
+    cx: -0.06,
+    cy: -0.06,
+    radius: 0.35,
+    count: 54,
+    tint: "#3ba8ff", // sky
+    coreTracks: [
       ["Nights", "Frank Ocean"],
       ["Redbone", "Childish Gambino"],
       ["Pink + White", "Frank Ocean"],
       ["EARFQUAKE", "Tyler, The Creator"],
       ["Them Changes", "Thundercat"],
-      ["See You Again", "Tyler, The Creator"],
       ["Self Control", "Frank Ocean"],
       ["Get You", "Daniel Caesar"],
-      ["Ivy", "Frank Ocean"],
+      ["See You Again", "Tyler, The Creator"],
+      ["3005", "Childish Gambino"],
     ],
+    extraArtists: ["Frank Ocean", "Tyler, The Creator", "Steve Lacy", "SZA", "Kali Uchis", "Blood Orange", "Solange"],
+    extraWords: ["Velour", "Peach", "Sunday", "Solstice", "Golden", "Subway", "Breeze", "Satin", "Dusk", "Bloom"],
   },
   {
-    cx: -0.46,
-    cy: -0.48,
-    radius: 0.28,
-    tint: "#ff9f2e", // Studio/0 orange (--spec-8)
-    tracks: [
+    cx: -0.84,
+    cy: -0.62,
+    radius: 0.24,
+    count: 24,
+    tint: "#ff9f2e", // orange
+    coreTracks: [
       ["Windowlicker", "Aphex Twin"],
-      ["Breathe", "The Prodigy"],
       ["Genesis", "Justice"],
-      ["D.A.N.C.E.", "Justice"],
       ["Archangel", "Burial"],
-      ["Tondo", "Disclosure"],
       ["Glue", "Bicep"],
       ["Apricots", "Bicep"],
+      ["D.A.N.C.E.", "Justice"],
       ["Xtal", "Aphex Twin"],
     ],
+    extraArtists: ["Aphex Twin", "Bicep", "Four Tet", "Fred again..", "Overmono", "Floating Points", "Burial"],
+    extraWords: ["Sub", "Break", "Klang", "Loop", "Acid", "Circuit", "Wire", "Ghost", "Valve", "Phase"],
   },
   {
-    cx: 0.54,
-    cy: -0.44,
-    radius: 0.28,
-    tint: "#3ed46b", // Studio/0 leaf green (--spec-5)
-    tracks: [
+    cx: 0.86,
+    cy: -0.52,
+    radius: 0.29,
+    count: 38,
+    tint: "#3ed46b", // emerald
+    coreTracks: [
       ["Let It Happen", "Tame Impala"],
-      ["The Less I Know The Better", "Tame Impala"],
       ["Borderline", "Tame Impala"],
-      ["Feels Like We Only Go Backwards", "Tame Impala"],
       ["Chamber of Reflection", "Mac DeMarco"],
-      ["Freaking Out the Neighborhood", "Mac DeMarco"],
       ["Show Me How", "Men I Trust"],
       ["Numb", "Men I Trust"],
+      ["The Less I Know The Better", "Tame Impala"],
       ["Eventually", "Tame Impala"],
     ],
+    extraArtists: ["Tame Impala", "Men I Trust", "Mac DeMarco", "Khruangbin", "Crumb", "Parcels", "Toro y Moi"],
+    extraWords: ["Haze", "Loom", "Prism", "Tape", "Meadow", "Echo", "Sway", "Amber", "Fuzz", "Tide"],
+  },
+  {
+    cx: 0.08,
+    cy: 0.74,
+    radius: 0.17,
+    count: 14,
+    tint: "#8b5cf6", // soft violet outlier island
+    coreTracks: [
+      ["Nude", "Radiohead"],
+      ["Weird Fishes", "Radiohead"],
+      ["Teardrop", "Massive Attack"],
+      ["Glory Box", "Portishead"],
+      ["All I Need", "Radiohead"],
+    ],
+    extraArtists: ["Radiohead", "Portishead", "Massive Attack", "Thom Yorke", "James Blake"],
+    extraWords: ["Fog", "Nocturne", "Bell", "Rain", "Trench", "Faint"],
   },
 ];
 
-function seededNoise(i: number, salt: number): number {
-  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+// Bridge / transition tracks sitting naturally in the open space between spheres
+const BRIDGE_SEEDS: Array<[string, string, number, number, number]> = [
+  ["Breathe Deeper", "Tame Impala", 0.38, -0.28, 4],
+  ["Chanel", "Frank Ocean", -0.44, 0.24, 2],
+  ["Wait", "M83", -0.46, 0.62, 0],
+  ["Delilah (pull me out of this)", "Fred again..", -0.48, -0.34, 3],
+  ["Lover Is a Day", "Cuco", 0.42, 0.24, 1],
+  ["Pyramids", "Frank Ocean", -0.42, 0.12, 2],
+  ["On Melancholy Hill", "Gorillaz", 0.44, -0.14, 4],
+  ["Intro", "The xx", 0.36, 0.64, 1],
+  ["Everything In Its Right Place", "Radiohead", -0.34, 0.66, 5],
+  ["Kids", "MGMT", -0.52, 0.02, 0],
+  ["Redbone (Live)", "Childish Gambino", 0.24, -0.44, 2],
+  ["Rumble", "Skrillex & Fred again..", -0.56, -0.46, 3],
+  ["Show Me How (Garage)", "Men I Trust", 0.56, -0.26, 4],
+  ["Motion Picture Soundtrack", "Radiohead", 0.34, 0.72, 5],
+  ["Daydreaming", "Radiohead", 0.42, 0.46, 1],
+  ["Instant Crush", "Daft Punk", -0.54, 0.34, 0],
+  ["New Person, Same Old Mistakes", "Tame Impala", 0.32, -0.22, 4],
+  ["Feel It All Around", "Washed Out", 0.52, 0.08, 1],
+];
+
+function rand(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
   return x - Math.floor(x);
+}
+
+// Box-Muller approximate Gaussian in [-1, 1] for realistic dense-core / soft-edge clusters
+function gauss(seed: number): number {
+  const u1 = Math.max(0.0001, rand(seed));
+  const u2 = rand(seed + 19.37);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * 0.42;
 }
 
 export function buildMockGalaxy(): GalaxyPayload {
   const tracks: TrackNode[] = [];
   const spheres: VibeSphere[] = [];
 
-  SPHERE_SEEDS.forEach((seed, sIdx) => {
+  CLUSTER_SEEDS.forEach((seed, sIdx) => {
     const sphereTracks: Array<{ id: string; title: string; artist: string }> = [];
-    seed.tracks.forEach(([title, artist], tIdx) => {
-      const angle = (tIdx / seed.tracks.length) * Math.PI * 2 + seededNoise(tIdx, sIdx + 1) * 0.6;
-      const dist = (0.22 + seededNoise(tIdx, sIdx + 7) * 0.65) * seed.radius;
+
+    for (let tIdx = 0; tIdx < seed.count; tIdx++) {
       const id = `mock_${sIdx}_${tIdx}`;
-      tracks.push({
-        id,
-        title,
-        artist,
-        x: seed.cx + Math.cos(angle) * dist,
-        y: seed.cy + Math.sin(angle) * dist,
-        sphere_id: sIdx,
-      });
+      let title: string;
+      let artist: string;
+      if (tIdx < seed.coreTracks.length) {
+        [title, artist] = seed.coreTracks[tIdx];
+      } else {
+        const w1 = seed.extraWords[tIdx % seed.extraWords.length];
+        const w2 = seed.extraWords[(tIdx * 3 + 2) % seed.extraWords.length];
+        title = w1 === w2 ? `${w1} II` : `${w1} ${w2}`;
+        artist = seed.extraArtists[tIdx % seed.extraArtists.length];
+      }
+
+      // Realistic Gaussian-ish scatter with slight elliptical organic tilt per cluster
+      const gx = gauss(sIdx * 1000 + tIdx * 17 + 1);
+      const gy = gauss(sIdx * 1000 + tIdx * 23 + 7);
+      const rMag = Math.hypot(gx, gy);
+      const clampedScale = rMag > 0.94 ? 0.94 / rMag : 1;
+
+      const x = seed.cx + gx * clampedScale * seed.radius;
+      const y = seed.cy + gy * clampedScale * seed.radius;
+
+      tracks.push({ id, title, artist, x, y, sphere_id: sIdx });
       sphereTracks.push({ id, title, artist });
-    });
+    }
 
     spheres.push({
       id: sIdx,
@@ -137,6 +211,18 @@ export function buildMockGalaxy(): GalaxyPayload {
       tint: seed.tint,
       track_count: sphereTracks.length,
       top_tracks: sphereTracks.slice(0, 5),
+    });
+  });
+
+  // Add realistic bridge tracks between clusters
+  BRIDGE_SEEDS.forEach(([title, artist, x, y, sphereId], bIdx) => {
+    tracks.push({
+      id: `bridge_${bIdx}`,
+      title,
+      artist,
+      x,
+      y,
+      sphere_id: sphereId,
     });
   });
 
@@ -161,9 +247,9 @@ export function computeMockCandidates(
   const ranked = tracks
     .map((t, idx) => {
       const dist = Math.hypot(t.x - target.x, t.y - target.y);
-      const cosine = Math.max(0.18, Math.min(0.98, 1 - dist * 0.85));
-      const ytRank = Math.max(0.25, 0.92 - (idx % 7) * 0.09);
-      const novelty = 0.35 + seededNoise(idx, Math.round(target.x * 100)) * 0.55;
+      const cosine = Math.max(0.15, Math.min(0.98, 1 - dist * 0.62));
+      const ytRank = Math.max(0.25, 0.94 - (idx % 9) * 0.07);
+      const novelty = 0.30 + rand(idx * 13 + Math.round(target.x * 100)) * 0.62;
       const score = 0.6 * cosine + 0.3 * ytRank + 0.1 * novelty;
       return {
         id: t.id,
@@ -191,18 +277,18 @@ export function computeMockCandidates(
 
 export function buildDemoFlightPath(steps = 6): { raw: Point2D[]; waypoints: Point2D[] } {
   const raw: Point2D[] = [
-    { x: -0.56, y: 0.42 },
-    { x: -0.28, y: 0.20 },
-    { x: 0.04, y: -0.04 },
-    { x: 0.30, y: -0.22 },
-    { x: 0.54, y: -0.44 },
+    { x: -0.92, y: 0.52 },
+    { x: -0.48, y: 0.24 },
+    { x: -0.06, y: -0.06 },
+    { x: 0.42, y: -0.28 },
+    { x: 0.86, y: -0.52 },
   ];
   return { raw, waypoints: resamplePolyline(raw, steps) };
 }
 
 export function buildInitialMockState(galaxy: GalaxyPayload): AtlasState {
   const { raw, waypoints } = buildDemoFlightPath(6);
-  const magnet = { x: -0.22, y: 0.16 };
+  const magnet = { x: -0.50, y: 0.24 };
   const candidates = computeMockCandidates(waypoints[1], galaxy.tracks, false);
   const chosen = candidates.find((c) => c.chosen);
 
@@ -214,8 +300,8 @@ export function buildInitialMockState(galaxy: GalaxyPayload): AtlasState {
       artist: "M83",
       reward: 2.5,
       kind: "like",
-      x: -0.52,
-      y: 0.44,
+      x: -0.88,
+      y: 0.55,
       ts: Date.now() - 45_000,
     },
     {
@@ -225,19 +311,19 @@ export function buildInitialMockState(galaxy: GalaxyPayload): AtlasState {
       artist: "Frank Ocean",
       reward: 1.0,
       kind: "full",
-      x: 0.05,
-      y: -0.02,
+      x: -0.04,
+      y: -0.04,
       ts: Date.now() - 190_000,
     },
     {
       id: "ev_3",
       track_id: "mock_3_1",
-      title: "Breathe",
-      artist: "The Prodigy",
+      title: "Genesis",
+      artist: "Justice",
       reward: -1.0,
       kind: "skip_ick",
-      x: -0.42,
-      y: -0.50,
+      x: -0.82,
+      y: -0.60,
       ts: Date.now() - 320_000,
     },
   ];
@@ -253,7 +339,7 @@ export function buildInitialMockState(galaxy: GalaxyPayload): AtlasState {
       is_playing: true,
     },
     magnet_2d: magnet,
-    rocchio_pull_2d: { x: -0.45, y: 0.36 },
+    rocchio_pull_2d: { x: -0.78, y: 0.44 },
     flight_path: {
       active: true,
       raw_points: raw,
@@ -267,8 +353,8 @@ export function buildInitialMockState(galaxy: GalaxyPayload): AtlasState {
       ? `Next: ${chosen.title} — Leash step 02/06 (70%) + Like pull from Midnight City (cos ${chosen.cosine.toFixed(2)}).`
       : "",
     logs: [
-      "[PLAYGROUND] Mock acoustic galaxy loaded (45 tracks, 5 spheres).",
-      "[LEASH] Active 6-step trajectory from S01 ──► S03 ──► S05.",
+      `[PLAYGROUND] Loaded ${galaxy.tracks.length} tracks across ${galaxy.spheres.length} vibe territories.`,
+      "[LEASH] Active 6-step trajectory across bridge tracks.",
       "[PHONE] Detected +2.5 Like on Midnight City.",
     ],
   };
