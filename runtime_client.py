@@ -72,6 +72,7 @@ def extract_track(
             except Exception:
                 pass
 
-    if features and db_path:
+    # 128-d means no audio model ran (random stand-in): don't keep it.
+    if features and db_path and len(features.get("master_vec") or []) != 128:
         store.put_track_features(db_path, cache_key, features)
     return features

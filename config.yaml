@@ -3,7 +3,7 @@
 # and toggle any pipeline module on/off independently. The reranker automatically
 # re-normalizes weights across whichever modules are enabled.
 
-runtime: local  # "local" | "modal"
+runtime: modal  # "local" | "modal"
 
 pipeline:
   mulan: true          # Core audio+text embeddings (MuQ-MuLan -> LAION-CLAP -> stub)

@@ -8,7 +8,6 @@ Only listens on this computer and ignores requests from other websites.
 
 import asyncio
 import collections
-import importlib.util
 import json
 import logging
 import os
@@ -36,8 +35,10 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1")
 CONFIG_KEYS = ("seed_playlist", "disliked_playlist", "client_id", "client_secret", "redirect_uri")
 ENV_NAMES = {"seed_playlist": "SEED_PLAYLIST_ID", "client_id": "SPOTIFY_CLIENT_ID",
              "client_secret": "SPOTIFY_CLIENT_SECRET", "redirect_uri": "SPOTIFY_REDIRECT_URI"}
-NO_AUDIO_MODEL = ("No audio model installed, so star positions are random. "
-                  "Fix: pip install librosa soundfile, then Rebuild galaxy.")
+RANDOM_FIX = {
+    "modal": "Modal did not analyze them. Run python setup_modal.py, then Rebuild galaxy.",
+    "local": "No audio model here. Use Modal (python setup_modal.py) or pip install librosa soundfile.",
+}
 
 
 def _key(title: str, artist: str) -> tuple:
@@ -164,10 +165,7 @@ class Engine:
         if self._extract_override:
             return self._extract_override(title, artist)
         cfg = load_config(os.path.join(ROOT, "config.yaml"))
-        # Random stand-in vectors are never cached, so installing the model fixes them.
-        real = cfg.runtime == "modal" or importlib.util.find_spec("librosa") is not None
-        return runtime_client.extract_track(
-            title, artist, db_path=self.db_path if real else None, cfg=cfg)
+        return runtime_client.extract_track(title, artist, db_path=self.db_path, cfg=cfg)
 
     def library(self, sp) -> list:
         """Seed playlist, Liked Songs and play history, de-duplicated."""
@@ -208,11 +206,7 @@ class Engine:
 
     def rebuild(self) -> None:
         with self._build_lock:
-            if self._extract_override is None:
-                if importlib.util.find_spec("librosa") is None:
-                    self.log_line(NO_AUDIO_MODEL)
-                else:
-                    store.drop_stub_features(self.db_path)
+            store.drop_stub_features(self.db_path)  # retry anything that came out random
             tracks = self.library(self._spotify())
             self.log_line(f"Mapping {len(tracks)} songs...")
             vectors, meta = {}, {}
@@ -232,6 +226,10 @@ class Engine:
             self.vectors = vectors
             self.meta.update(meta)
             self.route = {"active": False, "system_ids": [], "step_idx": 0}
+            stubs = sum(len(v) == 128 for v in vectors.values())
+            if stubs:
+                runtime = load_config(os.path.join(ROOT, "config.yaml")).runtime
+                self.log_line(f"{stubs} songs have random positions. {RANDOM_FIX[runtime]}")
             self.log_line(f"Galaxy ready: {len(self.model['tracks'])} songs, "
                           f"{len(self.model['systems'])} systems.")
 
