@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { AdaptiveDpr, PerformanceMonitor, Stars, Stats } from "@react-three/drei";
+import { PerformanceMonitor, Stars, Stats } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { readToken } from "../lib/tokens";
 import { hasWebGL } from "../lib/webgl";
@@ -45,6 +45,10 @@ export function GalaxyScene(props: GalaxySceneProps) {
   const [hovered, setHovered] = useState<GalaxyTrack | null>(null);
   const [focus, setFocus] = useState<{ systemId: number; nonce: number } | null>(null);
   const [quality, setQuality] = useState<"high" | "low">("high");
+  // degrade in steps: resolution first, then glow/orbits/belts
+  const [dpr, setDpr] = useState(1.5);
+  const decline = () => (dpr > 1 ? setDpr((d) => Math.max(1, d - 0.25)) : setQuality("low"));
+  const incline = () => (quality === "low" ? setQuality("high") : setDpr((d) => Math.min(1.5, d + 0.25)));
   const webgl = useMemo(() => hasWebGL(), []);
   const showStats = useMemo(() => new URLSearchParams(window.location.search).has("stats"), []);
 
@@ -85,7 +89,7 @@ export function GalaxyScene(props: GalaxySceneProps) {
 
   return (
     <div className="galaxy-canvas">
-      <Canvas camera={{ position: [0, 16, 38], fov: 50, near: 0.1, far: 600 }} dpr={[1, 2]} gl={{ antialias: true }}>
+      <Canvas camera={{ position: [0, 16, 38], fov: 50, near: 0.1, far: 600 }} dpr={dpr} gl={{ antialias: false }}>
         <color attach="background" args={[readToken("--space")]} />
         <GalaxyContext.Provider value={index}>
           <SimClock time={time} frozen={frozen} />
@@ -116,14 +120,13 @@ export function GalaxyScene(props: GalaxySceneProps) {
           <HoverLabel track={hovered} />
           <CameraRig focus={focus} follow={follow} followTrackId={snapshot.now_playing?.track_id ?? null} />
         </GalaxyContext.Provider>
-        <PerformanceMonitor bounds={() => [28, 50]} onDecline={() => setQuality("low")} onIncline={() => setQuality("high")} flipflops={6} />
-        <AdaptiveDpr pixelated={false} />
+        <PerformanceMonitor bounds={() => [45, 58]} onDecline={decline} onIncline={incline} flipflops={8} />
         {quality === "high" && (
-          <EffectComposer>
-            <Bloom mipmapBlur luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
+          <EffectComposer multisampling={4}>
+            <Bloom mipmapBlur resolutionScale={0.5} luminanceThreshold={0.35} luminanceSmoothing={0.25} intensity={1.7} />
           </EffectComposer>
         )}
-        {showStats && <Stats />}
+        {showStats && <Stats className="fps-stats" />}
       </Canvas>
     </div>
   );

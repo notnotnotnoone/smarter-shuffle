@@ -29,3 +29,6 @@
   text-transform: uppercase;
   color: var(--ink-faint);
 }
+
+/* ?stats readout, kept clear of the top bar */
+.fps-stats { top: auto !important; bottom: 0 !important; left: 50% !important; }
