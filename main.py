@@ -77,7 +77,7 @@ def known_songs(sp, seed_playlist_id: str) -> dict:
     """
     from pipeline import song_key
 
-    ids, songs, seed_ids = set(), set(), []
+    ids, songs, seed_ids, library = set(), set(), [], {}
     for fetch, is_seed in (
         (lambda o: sp.playlist_items(seed_playlist_id, limit=50, offset=o), True),
         (lambda o: sp.current_user_saved_tracks(limit=50, offset=o), False),
@@ -91,15 +91,21 @@ def known_songs(sp, seed_playlist_id: str) -> dict:
                 if not track or not track.get("id"):
                     continue
                 artists = track.get("artists") or []
+                title = track.get("name", "")
+                artist = artists[0].get("name", "") if artists else ""
                 ids.add(track["id"])
-                songs.add(song_key(track.get("name", ""),
-                                   artists[0].get("name", "") if artists else ""))
+                songs.add(song_key(title, artist))
+                library[track["id"]] = {
+                    "id": track["id"], "title": title, "artist": artist,
+                    "uri": track.get("uri") or f"spotify:track:{track['id']}",
+                }
                 if is_seed:
                     seed_ids.append(track["id"])
             offset += len(items)
             if not items or not res.get("next"):
                 break
-    return {"ids": ids, "songs": songs, "seed_ids": seed_ids}
+    return {"ids": ids, "songs": songs, "seed_ids": seed_ids,
+            "library": list(library.values())}
 
 
 def select_seeds(prev_id: str, reward: float, db_path: str, og: list[str]) -> list[str]:

@@ -65,6 +65,16 @@ def get_all(path: str):
     return get_recent(path, 100000)
 
 
+def last_played(path: str) -> dict[str, float]:
+    """track_id -> when it was last heard here, in epoch seconds."""
+    con = sqlite3.connect(path)
+    rows = con.execute(
+        "SELECT track_id, CAST(strftime('%s', MAX(ts)) AS INTEGER) FROM plays GROUP BY track_id"
+    ).fetchall()
+    con.close()
+    return {tid: float(ts) for tid, ts in rows if tid and ts is not None}
+
+
 def get_embedding(path: str, cache_key: str) -> list[float] | None:
     try:
         con = sqlite3.connect(path)
