@@ -1,5 +1,3 @@
-import builtins
-
 import setup_modal as sm
 
 PID = "37i9dQZF1DXcBWIGoYBM5M"
@@ -19,26 +17,13 @@ def test_save_env_keeps_other_lines(tmp_path):
     assert env.read_text(encoding="utf-8") == "# mine\nA=1\nB=3\nC=4\n"
 
 
-def test_full_setup_asks_only_for_missing_then_deploys(tmp_path, monkeypatch):
-    env = tmp_path / ".env"
-    env.write_text("SPOTIFY_CLIENT_ID=id\nSPOTIFY_CLIENT_SECRET=sec\n", encoding="utf-8")
-    monkeypatch.setattr(sm, "ENV_PATH", str(env))
-    monkeypatch.setattr(sm, "read_env", lambda path=str(env): sm_read(path))
-    monkeypatch.setattr(sm, "save_env", lambda u, path=str(env): sm_save(u, path))
-    monkeypatch.setattr(sm, "has_modal", lambda: True)
-    monkeypatch.setattr(sm, "modal_logged_in", lambda: True)
-    monkeypatch.setattr(sm, "spotify_refresh_token", lambda e: "tok")
-    calls = []
-    monkeypatch.setattr(sm, "modal_cli", lambda *a: calls.append(a[0]))
-    answers = iter(["not a link", PID, ""])
-    monkeypatch.setattr(builtins, "input", lambda *_: next(answers))
+def test_setup_modal_main_delegates_to_the_wizard(monkeypatch):
+    import sys
 
-    sm.run_setup()
+    import setup_wizard
 
-    saved = sm_read(str(env))
-    assert saved["SEED_PLAYLIST_ID"] == PID
-    assert saved["SPOTIFY_REFRESH_TOKEN"] == "tok"
-    assert calls == ["secret", "deploy"]
-
-
-sm_read, sm_save = sm.read_env, sm.save_env
+    seen = {}
+    monkeypatch.setattr(setup_wizard, "main", lambda: seen.update(argv=list(sys.argv)))
+    monkeypatch.setattr(sys, "argv", ["setup_modal.py"])
+    sm.main()
+    assert seen["argv"][1:] == ["--mode", "modal"]

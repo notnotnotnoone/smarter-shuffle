@@ -1,7 +1,7 @@
 """smarter-shuffle: local server for the galaxy (library, engine state, live events).
 
-    python server.py                     # serves http://127.0.0.1:8787
-    cd frontend; npm run dev             # open http://localhost:5173
+    python server.py                     # API + the built galaxy UI at http://127.0.0.1:8787
+    cd frontend; npm run dev             # optional: hot-reload UI at http://localhost:5173
 
 Only listens on this computer and ignores requests from other websites.
 """
@@ -11,6 +11,7 @@ import collections
 import json
 import logging
 import os
+import sys
 import threading
 import time
 import uuid
@@ -18,7 +19,8 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 import explain
 import galaxy_model
@@ -33,6 +35,7 @@ log = logging.getLogger(__name__)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = 8787
+DIST = os.path.join(ROOT, "frontend", "dist")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 CONFIG_KEYS = ("seed_playlist", "disliked_playlist", "client_id", "client_secret", "redirect_uri")
 ENV_NAMES = {"seed_playlist": "SEED_PLAYLIST_ID", "client_id": "SPOTIFY_CLIENT_ID",
@@ -400,7 +403,7 @@ def _local_origin(headers) -> bool:
     return not origin or urlparse(origin).hostname in LOCAL_HOSTS
 
 
-def create_app(engine: Engine) -> FastAPI:
+def create_app(engine: Engine, dist_dir: str | None = None) -> FastAPI:
     app = FastAPI()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS))
 
@@ -482,7 +485,47 @@ def create_app(engine: Engine) -> FastAPI:
             for task in tasks:
                 task.cancel()
 
+    dist = DIST if dist_dir is None else dist_dir
+    index = os.path.join(dist, "index.html")
+    if os.path.isfile(index):  # one process, one URL: serve the built UI too
+        if os.path.isdir(os.path.join(dist, "assets")):
+            app.mount("/assets", StaticFiles(directory=os.path.join(dist, "assets")), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            if path.startswith(("api/", "ws")):
+                return JSONResponse({"error": "not found"}, status_code=404)
+            candidate = os.path.realpath(os.path.join(dist, path))
+            if path and candidate.startswith(os.path.realpath(dist) + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate)
+            return FileResponse(index)
+
     return app
+
+
+def startup_report(env: dict, has_ui: bool) -> list[str]:
+    """Plain-English checklist printed at launch so nothing fails silently."""
+    todo = []
+    if not (env.get("SPOTIFY_CLIENT_ID") and env.get("SPOTIFY_CLIENT_SECRET")):
+        todo.append("Spotify app keys are missing")
+    elif not env.get("SPOTIFY_REFRESH_TOKEN"):
+        todo.append("You haven't signed in to Spotify yet")
+    if not env.get("SEED_PLAYLIST_ID"):
+        todo.append("No seed playlist chosen")
+    lines = [""]
+    if todo:
+        lines += ["  Not fully set up: " + "; ".join(todo) + ".",
+                  "  Run:  python setup_wizard.py   (or enter keys in the app: Engine \u2699)"]
+    else:
+        lines.append("  Spotify is configured.")
+    if has_ui:
+        lines.append(f"  Open the galaxy:  http://127.0.0.1:{PORT}")
+    else:
+        lines += [f"  Backend is up at http://127.0.0.1:{PORT}, but the UI isn't built.",
+                  "  Build it once:  cd frontend && npm install && npm run build   (then restart)",
+                  "  or for development:  cd frontend && npm run dev   ->  http://localhost:5173"]
+    lines.append("")
+    return lines
 
 
 def main() -> None:
@@ -496,6 +539,12 @@ def main() -> None:
         threading.Thread(target=engine.rebuild_and_reconnect, daemon=True).start()
     else:
         engine.log_line("Open Engine, add your Spotify app keys, then Rebuild galaxy.")
+    has_ui = os.path.isfile(os.path.join(DIST, "index.html"))
+    print("\n".join(startup_report(read_env(os.path.join(ROOT, ".env")), has_ui)), flush=True)
+    if has_ui and "--no-browser" not in sys.argv:
+        import webbrowser
+
+        threading.Timer(1.5, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
     uvicorn.run(create_app(engine), host="127.0.0.1", port=PORT, log_level="warning")
 
 

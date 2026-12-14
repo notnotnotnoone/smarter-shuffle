@@ -18,6 +18,8 @@ import subprocess
 import sys
 
 import setup_modal as sm
+from discord_check import SETUP_HELP, check_discord
+from spotify_check import check_keys, check_playlist
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(ROOT, ".env")
@@ -129,6 +131,18 @@ def _install_frontend_deps() -> None:
     subprocess.run([npm, "install"], cwd=FRONTEND_DIR, check=True)
 
 
+def has_built_ui() -> bool:
+    return os.path.isfile(os.path.join(FRONTEND_DIR, "dist", "index.html"))
+
+
+def _build_frontend() -> None:
+    npm = shutil.which("npm")
+    if not npm:
+        return
+    subprocess.run([npm, "install"], cwd=FRONTEND_DIR, check=True)
+    subprocess.run([npm, "run", "build"], cwd=FRONTEND_DIR, check=True)
+
+
 def status(env: dict, runtime: str | None = None) -> list[tuple[str, bool]]:
     mode = runtime or get_runtime()
     items = [
@@ -143,7 +157,7 @@ def status(env: dict, runtime: str | None = None) -> list[tuple[str, bool]]:
         items.append(("Signed in to Modal", sm.modal_logged_in()))
     else:
         if os.path.isfile(os.path.join(FRONTEND_DIR, "package.json")):
-            items.append(("3D Galaxy frontend packages (optional)", has_frontend_deps()))
+            items.append(("3D Galaxy UI built (optional)", has_built_ui()))
     items.append((
         "Discord phone remote (optional)",
         bool(env.get("DISCORD_BOT_TOKEN") and env.get("DISCORD_CHANNEL_ID") and env.get("DISCORD_OWNER_ID")),
@@ -176,11 +190,18 @@ def _configure_spotify_keys(env: dict) -> dict:
         print(f"Found keys in .env (Client ID: {_mask(env['SPOTIFY_CLIENT_ID'])}).")
         if _yes("Keep existing Spotify keys?", default=True):
             return env
-    print("Create an app at: https://developer.spotify.com/dashboard")
-    print(f"Add this Redirect URI: {env['SPOTIFY_REDIRECT_URI']}")
-    env["SPOTIFY_CLIENT_ID"] = _prompt_nonempty("Spotify Client ID")
-    env["SPOTIFY_CLIENT_SECRET"] = _prompt_nonempty("Spotify Client Secret (hidden)", secret=True)
-    custom_uri = input(f"Redirect URI [{env['SPOTIFY_REDIRECT_URI']}]: ").strip()
+    print("1) Open https://developer.spotify.com/dashboard and click Create app (any name).")
+    print(f"2) Set its Redirect URI to EXACTLY this (127.0.0.1, not localhost), then click Save:\n     {env['SPOTIFY_REDIRECT_URI']}")
+    print("3) Open the app's Settings and copy the Client ID and Client secret.")
+    while True:
+        env["SPOTIFY_CLIENT_ID"] = _prompt_nonempty("Spotify Client ID")
+        env["SPOTIFY_CLIENT_SECRET"] = _prompt_nonempty("Spotify Client Secret (hidden)", secret=True)
+        ok, msg, token = check_keys(env["SPOTIFY_CLIENT_ID"], env["SPOTIFY_CLIENT_SECRET"])
+        print(("OK: " if ok else "FAILED: ") + msg)
+        env["_CHECK_TOKEN"] = token or ""
+        if ok:
+            break
+    custom_uri = input(f"Redirect URI [{env['SPOTIFY_REDIRECT_URI']}] (press Enter to keep): ").strip()
     if custom_uri:
         env["SPOTIFY_REDIRECT_URI"] = custom_uri
     sm.save_env(
@@ -210,15 +231,48 @@ def _configure_seed_playlist(env: dict) -> dict:
         print(f"Current seed playlist ID: {env['SEED_PLAYLIST_ID']}")
         if _yes("Keep this seed playlist?", default=True):
             return env
-    print("The engine steers playback whenever you play this playlist.")
+    print("The seed playlist is your taste sample: the engine learns from it and takes over the queue")
+    print("whenever you play it. In Spotify: right-click the playlist > Share > Copy link.")
     pid = None
     while not pid:
         pid = sm.playlist_id(input("Paste playlist link, URI, or ID: "))
         if not pid:
             print("That doesn't look like a Spotify playlist link or 22-char ID.")
+    print("  " + check_playlist(pid, env.get("_CHECK_TOKEN"))[1])
     env["SEED_PLAYLIST_ID"] = pid
     sm.save_env({"SEED_PLAYLIST_ID": pid}, ENV_PATH)
     return env
+
+
+def _setup_discord() -> bool:
+    """Collect Discord values, save them, and verify with a real test message. Loops until it works or you skip."""
+    while True:
+        token = _prompt_nonempty("Discord Bot Token (hidden)", secret=True)
+        channel_id = _prompt_int("Discord Channel ID")
+        owner_id = _prompt_int("Your Discord User ID")
+        sm.save_env(
+            {"DISCORD_BOT_TOKEN": token, "DISCORD_CHANNEL_ID": channel_id, "DISCORD_OWNER_ID": owner_id},
+            ENV_PATH,
+        )
+        print("Sending a test message to your channel...")
+        ok, msg = check_discord(token, channel_id, owner_id)
+        print(("OK: " if ok else "FAILED: ") + msg)
+        if ok:
+            return True
+        if not _yes("Re-enter the Discord values?", default=True):
+            print("Saved anyway. Re-test later with: python setup_wizard.py --test-discord")
+            return False
+
+
+def test_discord() -> bool:
+    env = sm.read_env(ENV_PATH)
+    token, ch, owner = (env.get(k) for k in ("DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_OWNER_ID"))
+    if not (token and ch and owner):
+        print("Discord isn't configured yet. Run: python setup_wizard.py")
+        return False
+    ok, msg = check_discord(token, ch, owner)
+    print(("OK: " if ok else "FAILED: ") + msg)
+    return ok
 
 
 def _configure_extras(env: dict) -> dict:
@@ -228,17 +282,8 @@ def _configure_extras(env: dict) -> dict:
     if has_discord:
         print("Discord phone remote is already configured.")
     elif _yes("Set up optional Discord phone remote?", default=False):
-        token = _prompt_nonempty("Discord Bot Token (hidden)", secret=True)
-        channel_id = _prompt_int("Discord Channel ID")
-        owner_id = _prompt_int("Your Discord User ID")
-        sm.save_env(
-            {
-                "DISCORD_BOT_TOKEN": token,
-                "DISCORD_CHANNEL_ID": channel_id,
-                "DISCORD_OWNER_ID": owner_id,
-            },
-            ENV_PATH,
-        )
+        print(SETUP_HELP)
+        _setup_discord()
 
     if env.get("LASTFM_API_KEY"):
         print("Last.fm API key is already configured.")
@@ -270,20 +315,24 @@ def _finish_modal() -> None:
 
 
 def _finish_local() -> None:
-    if os.path.isfile(os.path.join(FRONTEND_DIR, "package.json")) and not has_frontend_deps():
-        if shutil.which("npm") and _yes("Install 3D Song Galaxy frontend packages (`npm install`)?", default=True):
-            _install_frontend_deps()
+    has_ui_src = os.path.isfile(os.path.join(FRONTEND_DIR, "package.json"))
+    if has_ui_src and not has_built_ui():
+        if not shutil.which("npm"):
+            print("\nNode.js/npm not found, so the 3D UI can't be built. Install Node from https://nodejs.org")
+            print("and re-run this wizard, or use the desktop GUI (option 3).")
+        elif _yes("Build the 3D Song Galaxy UI now (one-time, ~1 min)?", default=True):
+            _build_frontend()
 
-    print("\nSetup complete! Choose what to do next:")
-    print("  1) Start 3D Song Galaxy server (python server.py)")
-    print("  2) Start headless CLI daemon (python main.py)")
-    print("  3) Start desktop GUI launcher (python app_gui.py)")
-    print("  4) Backfill seed playlist & build galaxy.json (python scripts/backfill.py --limit 50)")
-    print("  5) Exit (I'll run commands myself)")
-    choice = input("Choice [1-5, default 5]: ").strip()
+    print("\nSetup complete! What now?")
+    print("  1) Open the 3D Song Galaxy (recommended)   -> http://127.0.0.1:8787")
+    print("  2) Run headless in this terminal            (python main.py)")
+    print("  3) Desktop GUI launcher                     (python app_gui.py)")
+    print("  4) Analyze my seed playlist first           (scripts/backfill.py --limit 50)")
+    print("  5) Exit")
+    choice = input("Choice [1-5, default 1]: ").strip() or "1"
 
     if choice == "1":
-        print("Starting server at http://127.0.0.1:8787 (open `cd frontend && npm run dev` in another terminal for the 3D UI).")
+        print("Starting. Your browser will open; press Ctrl+C here to stop.")
         subprocess.run([sys.executable, "server.py"], cwd=ROOT, check=True)
     elif choice == "2":
         subprocess.run([sys.executable, "main.py"], cwd=ROOT, check=True)
@@ -292,11 +341,7 @@ def _finish_local() -> None:
     elif choice == "4":
         subprocess.run([sys.executable, os.path.join("scripts", "backfill.py"), "--limit", "50"], cwd=ROOT, check=True)
     else:
-        print("\nNext commands:")
-        print("  python server.py               # Backend + WebSocket for 3D Song Galaxy")
-        print("  cd frontend && npm run dev     # 3D Song Galaxy UI (http://localhost:5173)")
-        print("  python main.py                 # Headless CLI daemon")
-        print("  python app_gui.py              # Desktop Tkinter launcher")
+        print("\nNext time, just run:  python server.py   (open http://127.0.0.1:8787)")
 
 
 def run_wizard(forced_mode: str | None = None) -> None:
@@ -357,12 +402,15 @@ def run_wizard(forced_mode: str | None = None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Interactive setup wizard for Smarter Shuffle.")
     parser.add_argument("--check", action="store_true", help="Show setup status and exit")
+    parser.add_argument("--test-discord", action="store_true", help="Send a Discord test message and exit")
     parser.add_argument("--mode", choices=("local", "modal"), help="Pre-select run mode")
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.check:
         print_status()
         return
+    if args.test_discord:
+        sys.exit(0 if test_discord() else 1)
     try:
         run_wizard(forced_mode=args.mode)
     except (KeyboardInterrupt, EOFError):
