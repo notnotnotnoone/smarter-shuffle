@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import setup_modal as sm
+from discord_check import SETUP_HELP, check_discord
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(ROOT, ".env")
@@ -221,6 +222,37 @@ def _configure_seed_playlist(env: dict) -> dict:
     return env
 
 
+def _setup_discord() -> bool:
+    """Collect Discord values, save them, and verify with a real test message. Loops until it works or you skip."""
+    while True:
+        token = _prompt_nonempty("Discord Bot Token (hidden)", secret=True)
+        channel_id = _prompt_int("Discord Channel ID")
+        owner_id = _prompt_int("Your Discord User ID")
+        sm.save_env(
+            {"DISCORD_BOT_TOKEN": token, "DISCORD_CHANNEL_ID": channel_id, "DISCORD_OWNER_ID": owner_id},
+            ENV_PATH,
+        )
+        print("Sending a test message to your channel...")
+        ok, msg = check_discord(token, channel_id, owner_id)
+        print(("OK: " if ok else "FAILED: ") + msg)
+        if ok:
+            return True
+        if not _yes("Re-enter the Discord values?", default=True):
+            print("Saved anyway. Re-test later with: python setup_wizard.py --test-discord")
+            return False
+
+
+def test_discord() -> bool:
+    env = sm.read_env(ENV_PATH)
+    token, ch, owner = (env.get(k) for k in ("DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_OWNER_ID"))
+    if not (token and ch and owner):
+        print("Discord isn't configured yet. Run: python setup_wizard.py")
+        return False
+    ok, msg = check_discord(token, ch, owner)
+    print(("OK: " if ok else "FAILED: ") + msg)
+    return ok
+
+
 def _configure_extras(env: dict) -> dict:
     has_discord = bool(
         env.get("DISCORD_BOT_TOKEN") and env.get("DISCORD_CHANNEL_ID") and env.get("DISCORD_OWNER_ID")
@@ -228,17 +260,8 @@ def _configure_extras(env: dict) -> dict:
     if has_discord:
         print("Discord phone remote is already configured.")
     elif _yes("Set up optional Discord phone remote?", default=False):
-        token = _prompt_nonempty("Discord Bot Token (hidden)", secret=True)
-        channel_id = _prompt_int("Discord Channel ID")
-        owner_id = _prompt_int("Your Discord User ID")
-        sm.save_env(
-            {
-                "DISCORD_BOT_TOKEN": token,
-                "DISCORD_CHANNEL_ID": channel_id,
-                "DISCORD_OWNER_ID": owner_id,
-            },
-            ENV_PATH,
-        )
+        print(SETUP_HELP)
+        _setup_discord()
 
     if env.get("LASTFM_API_KEY"):
         print("Last.fm API key is already configured.")
@@ -357,12 +380,15 @@ def run_wizard(forced_mode: str | None = None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Interactive setup wizard for Smarter Shuffle.")
     parser.add_argument("--check", action="store_true", help="Show setup status and exit")
+    parser.add_argument("--test-discord", action="store_true", help="Send a Discord test message and exit")
     parser.add_argument("--mode", choices=("local", "modal"), help="Pre-select run mode")
     args = parser.parse_args()
     os.chdir(ROOT)
     if args.check:
         print_status()
         return
+    if args.test_discord:
+        sys.exit(0 if test_discord() else 1)
     try:
         run_wizard(forced_mode=args.mode)
     except (KeyboardInterrupt, EOFError):
