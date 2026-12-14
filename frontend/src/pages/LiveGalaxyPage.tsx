@@ -5,6 +5,7 @@ import { TopBar } from "../ui/TopBar";
 import { DecisionLog } from "../ui/DecisionLog";
 import { NextTrackPanel } from "../ui/NextTrackPanel";
 import { EngineDrawer } from "../ui/EngineDrawer";
+import { BackendOffline } from "../ui/BackendOffline";
 import "../ui/overlays.css";
 
 const MAX_ROUTE = 6;
@@ -46,7 +47,10 @@ export function LiveGalaxyPage(_props: { onNavigate?: (path: string) => void }) 
           onToggleFollow={() => setFollow((f) => !f)}
           onOpenEngine={() => setEngineOpen((o) => !o)}
         />
-        {empty && <p className="empty-note">No songs embedded yet — start the engine.</p>}
+        <BackendOffline reconnecting={snapshot.engine_state === "reconnecting"} />
+        {empty && snapshot.engine_state !== "reconnecting" && (
+          <p className="empty-note">No songs yet. Open Engine ⚙, add your Spotify keys and seed playlist, then Rebuild galaxy.</p>
+        )}
         <DecisionLog decisions={view.decisions} events={snapshot.recent_events} />
         {!engineOpen && <NextTrackPanel decision={snapshot.last_decision} />}
         <EngineDrawer

@@ -25,61 +25,75 @@
 
 ## Quickstart
 
-### 1. Guided Setup Wizard (Recommended)
-
-Run the interactive CLI wizard—it installs Python dependencies, lets you pick **Local** or **Modal Cloud** (`config.yaml`), walks through Spotify OAuth and your seed playlist (`.env`), sets up optional Discord/Last.fm keys, and launches or deploys for you:
+You need **Python 3.11+**, a Spotify account, and (for the 3D UI) **Node.js**. Then:
 
 ```bash
-python setup_wizard.py          # Interactive setup wizard (Local or Modal)
-python setup_wizard.py --check  # Check setup status
+pip install -r requirements.txt
+python setup_wizard.py
 ```
 
-### 2. Run Directly
+The wizard walks you through everything and **checks each step as you go**:
 
-- **Modal Cloud (24/7 serverless):** `python setup_modal.py` (or pick Modal in `setup_wizard.py`)
-- **Local 3D Song Galaxy + Server:**
-  ```bash
-  pip install -r requirements.txt
-  python server.py               # FastAPI + WebSocket backend on http://127.0.0.1:8787
-  ```
-  In a second terminal, launch the 3D Song Galaxy UI (or open **`http://localhost:5173/playground`** for the standalone mock-data sandbox):
-  ```bash
-  cd frontend && npm install && npm run dev
-  ```
-- **Desktop GUI, CLI Daemon, or Backfill:**
-  ```bash
-  python app_gui.py                          # Clickable Tkinter launcher
-  python main.py                             # Headless CLI daemon (uses SEED_PLAYLIST_ID from .env)
-  python scripts/backfill.py --limit 50      # Batch analyze library + build galaxy.json
-  ```
+1. Pick **Local** (this computer) or **Modal** (24/7 in the cloud).
+2. Create a Spotify app (it tells you the exact Redirect URI to paste) and verifies your keys immediately.
+3. Sign in to Spotify and pick a **seed playlist** (your taste sample; right-click it > Share > Copy link).
+4. *Optional:* Discord phone remote. It sends a real test message so you know it works.
+5. Builds the UI and opens it.
+
+From then on, starting it is one command:
+
+```bash
+python server.py        # opens http://127.0.0.1:8787
+```
+
+Stuck or unsure what's left? `python setup_wizard.py --check` shows a checklist, and `python setup_wizard.py --test-discord` re-tests the Discord remote. Safe to re-run any time.
 
 <details>
-<summary><b>Environment variables (<code>.env</code>) &amp; Test Commands</b></summary>
+<summary><b>Other ways to run it</b></summary>
+
+```bash
+python setup_modal.py                       # shortcut for: setup_wizard.py --mode modal
+python main.py                              # headless daemon, no UI
+python app_gui.py                           # small desktop launcher
+python scripts/backfill.py --limit 50       # pre-analyze your library and build galaxy.json
+cd frontend && npm run dev                  # hot-reload UI dev server at http://localhost:5173
+                                            # (/playground works with no backend, using mock data)
+```
+
+</details>
+
+<details>
+<summary><b>Manual setup: environment variables (<code>.env</code>) &amp; tests</b></summary>
+
+Copy [`.env.example`](.env.example) to `.env` and fill it in (the wizard does this for you):
 
 ```env
 SPOTIFY_CLIENT_ID=your_client_id
 SPOTIFY_CLIENT_SECRET=your_client_secret
-SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback   # must match your Spotify app exactly (127.0.0.1, not localhost)
 SEED_PLAYLIST_ID=your_seed_playlist_id
 
-# Optional: Last.fm similarity & tags for mid/far discovery
-LASTFM_API_KEY=your_lastfm_key
-
-# Optional: Discord phone remote
-DISCORD_BOT_TOKEN=your_bot_token
-DISCORD_CHANNEL_ID=123456789012345678
-DISCORD_OWNER_ID=123456789012345678
+LASTFM_API_KEY=            # optional: wider mid/far discovery
+DISCORD_BOT_TOKEN=         # optional: phone remote
+DISCORD_CHANNEL_ID=
+DISCORD_OWNER_ID=
 ```
 
 ```bash
-# Backend unit tests
-pytest -v
-
-# Frontend unit tests & production build
-cd frontend && npm test && npm run build
+pytest -v                                   # backend tests
+cd frontend && npm test && npm run build    # frontend tests + production build
 ```
 
 </details>
+
+**Troubleshooting**
+
+| Symptom | Fix |
+| :--- | :--- |
+| Galaxy is frozen and says it can't reach the server | Run `python server.py` in a terminal. The page reconnects by itself. |
+| `server.py` says the UI isn't built | `cd frontend && npm install && npm run build`, or just re-run `python setup_wizard.py`. |
+| Spotify login says *INVALID_CLIENT: Invalid redirect URI* | The Redirect URI in your Spotify app must be exactly `http://127.0.0.1:8888/callback`. Click **Save** on the dashboard. |
+| Discord test fails | The wizard says which part failed (token, channel, or permissions). |
 
 ---
 

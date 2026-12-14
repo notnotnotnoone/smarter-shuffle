@@ -3,7 +3,7 @@
 # and toggle any pipeline module on/off independently. The reranker automatically
 # re-normalizes weights across whichever modules are enabled.
 
-runtime: modal  # "local" | "modal"
+runtime: local  # "local" (this computer) | "modal" (24/7 cloud). `python setup_wizard.py` switches it for you.
 
 pipeline:
   mulan: true          # Core audio+text embeddings (MuQ-MuLan -> LAION-CLAP -> stub)
