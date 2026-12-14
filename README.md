@@ -10,7 +10,7 @@
 [![Serverless](https://img.shields.io/badge/Cloud-Modal%20T4%20GPU-0b0d14?style=flat-square&labelColor=111520&color=ffb963)](modal_app.py)
 [![Discord Remote](https://img.shields.io/badge/Remote-Discord%20Phone%20Bot-0b0d14?style=flat-square&labelColor=111520&color=7cb4ff)](remote_discord.py)
 
-[Why Smarter Shuffle](#why-smarter-shuffle) · [3D Song Galaxy](#3d-song-galaxy) · [Architecture](#system-architecture) · [Audio Forensics](#audio-forensics--self-healing-reranker) · [Quickstart](#quickstart)
+[Quickstart](#quickstart) · [Why Smarter Shuffle](#why-smarter-shuffle) · [3D Song Galaxy](#3d-song-galaxy) · [Architecture](#system-architecture) · [Audio Forensics](#audio-forensics--self-healing-reranker)
 
 <br/>
 
@@ -20,6 +20,66 @@
 <sub><i>Interactive <code>/playground</code> 3D Song Galaxy: solar-system vibe clusters, live Decision Log, Next Pick candidate scoring, Wildcard picks, and 3D orbit controls.</i></sub>
 
 </div>
+
+---
+
+## Quickstart
+
+### 1. Guided Setup Wizard (Recommended)
+
+Run the interactive CLI wizard—it installs Python dependencies, lets you pick **Local** or **Modal Cloud** (`config.yaml`), walks through Spotify OAuth and your seed playlist (`.env`), sets up optional Discord/Last.fm keys, and launches or deploys for you:
+
+```bash
+python setup_wizard.py          # Interactive setup wizard (Local or Modal)
+python setup_wizard.py --check  # Check setup status
+```
+
+### 2. Run Directly
+
+- **Modal Cloud (24/7 serverless):** `python setup_modal.py` (or pick Modal in `setup_wizard.py`)
+- **Local 3D Song Galaxy + Server:**
+  ```bash
+  pip install -r requirements.txt
+  python server.py               # FastAPI + WebSocket backend on http://127.0.0.1:8787
+  ```
+  In a second terminal, launch the 3D Song Galaxy UI (or open **`http://localhost:5173/playground`** for the standalone mock-data sandbox):
+  ```bash
+  cd frontend && npm install && npm run dev
+  ```
+- **Desktop GUI, CLI Daemon, or Backfill:**
+  ```bash
+  python app_gui.py                          # Clickable Tkinter launcher
+  python main.py                             # Headless CLI daemon (uses SEED_PLAYLIST_ID from .env)
+  python scripts/backfill.py --limit 50      # Batch analyze library + build galaxy.json
+  ```
+
+<details>
+<summary><b>Environment variables (<code>.env</code>) &amp; Test Commands</b></summary>
+
+```env
+SPOTIFY_CLIENT_ID=your_client_id
+SPOTIFY_CLIENT_SECRET=your_client_secret
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
+SEED_PLAYLIST_ID=your_seed_playlist_id
+
+# Optional: Last.fm similarity & tags for mid/far discovery
+LASTFM_API_KEY=your_lastfm_key
+
+# Optional: Discord phone remote
+DISCORD_BOT_TOKEN=your_bot_token
+DISCORD_CHANNEL_ID=123456789012345678
+DISCORD_OWNER_ID=123456789012345678
+```
+
+```bash
+# Backend unit tests
+pytest -v
+
+# Frontend unit tests & production build
+cd frontend && npm test && npm run build
+```
+
+</details>
 
 ---
 
@@ -90,65 +150,4 @@ Toggle any module in [`config.yaml`](config.yaml)—`brain.rerank_candidate()` a
 | **TikTok Edit Canary** | [`extractors/tiktok_canary.py`](extractors/tiktok_canary.py) | `true` | Deezer `"slowed"` / `"sped up"` hit counts + optional Last.fm tags |
 | **Custom Vibe Axes** | [`vibe_axes.py`](vibe_axes.py) | `true` | `normalize(mean(pos_vecs) - mean(neg_vecs))` directional steering vectors |
 
----
 
-## Quickstart
-
-### Option A: Guided Modal Cloud Deploy (Recommended)
-
-```bash
-pip install -r requirements.txt
-python setup_modal.py          # Guided 6-step setup & Modal deploy
-python setup_modal.py --check  # Check setup progress
-```
-
-### Option B: Local 3D Song Galaxy + Server
-
-```bash
-pip install -r requirements.txt
-python server.py               # FastAPI + WebSocket backend on http://127.0.0.1:8787
-```
-
-In a second terminal, launch the 3D Song Galaxy UI (or open **`http://localhost:5173/playground`** for the standalone mock-data sandbox):
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Option C: Desktop Launcher, CLI Daemon, or Backfill
-
-```bash
-python app_gui.py                          # Clickable Tkinter launcher
-python main.py <seed_playlist_id>          # Headless CLI daemon
-python scripts/backfill.py --limit 50      # Batch analyze library + build galaxy.json
-```
-
-<details>
-<summary><b>Environment variables (<code>.env</code>) &amp; Test Commands</b></summary>
-
-```env
-SPOTIFY_CLIENT_ID=your_client_id
-SPOTIFY_CLIENT_SECRET=your_client_secret
-SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback
-SEED_PLAYLIST_ID=your_seed_playlist_id
-
-# Optional: Last.fm similarity & tags for mid/far discovery
-LASTFM_API_KEY=your_lastfm_key
-
-# Optional: Discord phone remote
-DISCORD_BOT_TOKEN=your_bot_token
-DISCORD_CHANNEL_ID=123456789012345678
-DISCORD_OWNER_ID=123456789012345678
-```
-
-```bash
-# Backend unit tests
-pytest -v
-
-# Frontend unit tests & production build
-cd frontend && npm test && npm run build
-```
-
-</details>
