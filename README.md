@@ -25,18 +25,42 @@
 
 ## Quickstart
 
-**Windows:** double-click **`Start.bat`**. **Mac or Linux:** run `python3 start.py`.
+**Requirements**
 
-You need [Python 3.11+](https://www.python.org/downloads/) and a Spotify account. The first run installs everything into a private folder, then opens a setup page in your browser:
+| Need | Why | Required? |
+| :--- | :--- | :---: |
+| [Python 3.11+](https://www.python.org/downloads/) | Runs the engine and setup page | Yes |
+| A Spotify account | Smarter Shuffle queues songs on your active playback | Yes |
+| [Node.js](https://nodejs.org) | Builds the 3D galaxy (the setup page does it for you) | Only for the galaxy |
+| A [Modal](https://modal.com) account | 24/7 cloud mode | Optional |
 
-1. **Connect Spotify.** Create a free Spotify app and paste two values. The page gives you the exact address to copy.
-2. **Sign in.** One button.
-3. **Pick a playlist.** Click it; no links to copy.
-4. **Start listening.** On this computer, or deploy to the cloud (Modal) with one button.
+**1. Get the code**
 
-The Discord phone remote and Last.fm are optional extras on the last step. The 3D galaxy also needs [Node.js](https://nodejs.org), and the page builds it for you.
+```bash
+git clone https://github.com/notnotnotnoone/smarter-shuffle.git
+cd smarter-shuffle
+```
 
-Next time, start it the same way.
+**2. Start it**
+
+| Windows | Mac / Linux |
+| :--- | :--- |
+| Double-click **`Start.bat`** | `python3 start.py` |
+
+The first run creates a private `.venv` folder, installs everything into it, and opens the setup page at <http://127.0.0.1:8787>. Nothing is installed system-wide. If the page does not open, visit that address yourself.
+
+**3. Follow the setup page** (about five minutes)
+
+1. **Connect Spotify.** Create a free app in the [Spotify dashboard](https://developer.spotify.com/dashboard), then paste its Client ID and Client Secret. Add the Redirect URI the page shows you (`http://127.0.0.1:8787/callback`) to the app's settings and click **Save** there.
+2. **Sign in.** One button; the page stores your token in `.env`.
+3. **Pick a playlist.** This seed playlist is what the engine learns your taste from. Click it; no links to copy.
+4. **Start listening.** Run on this computer, or deploy to the cloud (Modal) with one button.
+
+**4. Play something**
+
+Start playing any song in Spotify on any device (desktop, phone, or car). Smarter Shuffle watches playback and queues the next pick on its own. Open the galaxy from the setup page to watch its decisions live.
+
+The Discord phone remote and Last.fm are optional extras on the last step. Next time, start it the same way you did in step 2.
 
 <details>
 <summary><b>Commands</b></summary>
@@ -87,6 +111,8 @@ Settings and secrets live in `.env` (see [`.env.example`](.env.example)); the se
 | Galaxy is frozen and says it can't reach the server | Start Smarter Shuffle again. The page reconnects by itself. |
 | Spotify says *INVALID_CLIENT: Invalid redirect URI* | The Redirect URI in your Spotify app must match the one on the setup page exactly. Click **Save** on Spotify's dashboard. |
 | Installing fails on the first run | Check your connection and start it again; it continues where it stopped. |
+| Nothing gets queued | Spotify must be actively playing on a device. Press play, then check `python start.py check`. |
+| Windows says Python is missing | Install Python 3.11+ and tick **Add python.exe to PATH**, then double-click `Start.bat` again. |
 
 ---
 
