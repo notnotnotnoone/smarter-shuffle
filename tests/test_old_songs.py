@@ -1,7 +1,7 @@
 import random
 
-import store
-from old_songs import choose_old
+from shuffle import store
+from shuffle.engine.old_songs import choose_old
 
 NOW = 1_800_000_000.0
 DAY = 86400

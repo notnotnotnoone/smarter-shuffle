@@ -1,4 +1,4 @@
-import sources
+from shuffle.music import sources
 
 
 def lastfm(similar, tops=None, tags=None, tag_tracks=None):

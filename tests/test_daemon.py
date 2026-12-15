@@ -1,5 +1,5 @@
 def test_grade_reward():
-    from daemon import grade_reward
+    from shuffle.engine.daemon import grade_reward
     assert grade_reward(8000, 200000, False) == -1.0
     assert grade_reward(40000, 200000, False) == -0.3
     assert grade_reward(None, 200000, False) == 1.0
@@ -13,7 +13,8 @@ def _pb(track_id, progress, duration=200000, ctx="spotify:playlist:SEED"):
 
 
 def test_poll_logs_skip_and_queues(monkeypatch, tmp_path):
-    import daemon, store
+    from shuffle import store
+    from shuffle.engine import daemon
     monkeypatch.setattr("time.sleep", lambda s: None)
     db = str(tmp_path / "s.db")
     plays = [_pb("A", 8000), _pb("B", 1000)]
@@ -29,7 +30,8 @@ def test_poll_logs_skip_and_queues(monkeypatch, tmp_path):
 
 
 def test_poll_replay_beats_finish(monkeypatch, tmp_path):
-    import daemon, store
+    from shuffle import store
+    from shuffle.engine import daemon
     monkeypatch.setattr("time.sleep", lambda s: None)
     db = str(tmp_path / "r.db")
     plays = [_pb("A", 50000), _pb("A", 10000), _pb("B", 500)]
@@ -40,7 +42,8 @@ def test_poll_replay_beats_finish(monkeypatch, tmp_path):
 
 
 def test_poll_survives_api_blip(monkeypatch, tmp_path):
-    import daemon, store
+    from shuffle import store
+    from shuffle.engine import daemon
     monkeypatch.setattr("time.sleep", lambda s: None)
     db = str(tmp_path / "b.db")
     calls = {"n": 0}

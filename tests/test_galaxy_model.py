@@ -1,7 +1,7 @@
 import math
 import random
 
-import galaxy_model as gm
+from shuffle.galaxy import model as gm
 
 
 def lib(groups=3, per=10, dim=8):

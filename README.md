@@ -6,9 +6,9 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-0b0d14?style=flat-square&labelColor=111520&color=5ea2ff)](requirements.txt)
 [![React 19 + R3F](https://img.shields.io/badge/Frontend-3D%20Song%20Galaxy%20(R3F%20%2B%20Bloom)-0b0d14?style=flat-square&labelColor=111520&color=4de5c7)](frontend/package.json)
-[![Audio Embeddings](https://img.shields.io/badge/Embeddings-MuQ--MuLan%20%7C%20CLAP-0b0d14?style=flat-square&labelColor=111520&color=6ae6f7)](extractors/mulan.py)
-[![Serverless](https://img.shields.io/badge/Cloud-Modal%20T4%20GPU-0b0d14?style=flat-square&labelColor=111520&color=ffb963)](modal_app.py)
-[![Discord Remote](https://img.shields.io/badge/Remote-Discord%20Phone%20Bot-0b0d14?style=flat-square&labelColor=111520&color=7cb4ff)](remote_discord.py)
+[![Audio Embeddings](https://img.shields.io/badge/Embeddings-MuQ--MuLan%20%7C%20CLAP-0b0d14?style=flat-square&labelColor=111520&color=6ae6f7)](shuffle/audio/extractors/mulan.py)
+[![Serverless](https://img.shields.io/badge/Cloud-Modal%20T4%20GPU-0b0d14?style=flat-square&labelColor=111520&color=ffb963)](shuffle/cloud/modal_app.py)
+[![Discord Remote](https://img.shields.io/badge/Remote-Discord%20Phone%20Bot-0b0d14?style=flat-square&labelColor=111520&color=7cb4ff)](shuffle/remote/discord_bot.py)
 
 [Quickstart](#quickstart) · [Why Smarter Shuffle](#why-smarter-shuffle) · [3D Song Galaxy](#3d-song-galaxy) · [Architecture](#system-architecture) · [Audio Forensics](#audio-forensics--self-healing-reranker)
 
@@ -25,64 +25,58 @@
 
 ## Quickstart
 
-You need **Python 3.11+**, a Spotify account, and (for the 3D UI) **Node.js**. Then:
+**Windows:** double-click **`Start.bat`**. **Mac or Linux:** run `python3 start.py`.
 
-```bash
-pip install -r requirements.txt
-python setup_wizard.py
-```
+You need [Python 3.11+](https://www.python.org/downloads/) and a Spotify account. The first run installs everything into a private folder, then opens a setup page in your browser:
 
-The wizard walks you through everything and **checks each step as you go**:
+1. **Connect Spotify.** Create a free Spotify app and paste two values. The page gives you the exact address to copy.
+2. **Sign in.** One button.
+3. **Pick a playlist.** Click it; no links to copy.
+4. **Start listening.** On this computer, or deploy to the cloud (Modal) with one button.
 
-1. Pick **Local** (this computer) or **Modal** (24/7 in the cloud).
-2. Create a Spotify app (it tells you the exact Redirect URI to paste) and verifies your keys immediately.
-3. Sign in to Spotify and pick a **seed playlist** (your taste sample; right-click it > Share > Copy link).
-4. *Optional:* Discord phone remote. It sends a real test message so you know it works.
-5. Builds the UI and opens it.
+The Discord phone remote and Last.fm are optional extras on the last step. The 3D galaxy also needs [Node.js](https://nodejs.org), and the page builds it for you.
 
-From then on, starting it is one command:
-
-```bash
-python server.py        # opens http://127.0.0.1:8787
-```
-
-Stuck or unsure what's left? `python setup_wizard.py --check` shows a checklist, and `python setup_wizard.py --test-discord` re-tests the Discord remote. Safe to re-run any time.
+Next time, start it the same way.
 
 <details>
-<summary><b>Other ways to run it</b></summary>
+<summary><b>Commands</b></summary>
 
 ```bash
-python setup_modal.py                       # shortcut for: setup_wizard.py --mode modal
-python main.py                              # headless daemon, no UI
-python app_gui.py                           # small desktop launcher
-python scripts/backfill.py --limit 50       # pre-analyze your library and build galaxy.json
-cd frontend && npm run dev                  # hot-reload UI dev server at http://localhost:5173
-                                            # (/playground works with no backend, using mock data)
+python start.py                  # setup page and galaxy at http://127.0.0.1:8787
+python start.py check            # what is set up and what is left
+python start.py headless         # listen without the web page
+python start.py backfill --limit 50   # pre-analyze your playlist
+python start.py test-discord     # send a test message
 ```
 
 </details>
 
 <details>
-<summary><b>Manual setup: environment variables (<code>.env</code>) &amp; tests</b></summary>
+<summary><b>Working on the code</b></summary>
 
-Copy [`.env.example`](.env.example) to `.env` and fill it in (the wizard does this for you):
-
-```env
-SPOTIFY_CLIENT_ID=your_client_id
-SPOTIFY_CLIENT_SECRET=your_client_secret
-SPOTIFY_REDIRECT_URI=http://127.0.0.1:8888/callback   # must match your Spotify app exactly (127.0.0.1, not localhost)
-SEED_PLAYLIST_ID=your_seed_playlist_id
-
-LASTFM_API_KEY=            # optional: wider mid/far discovery
-DISCORD_BOT_TOKEN=         # optional: phone remote
-DISCORD_CHANNEL_ID=
-DISCORD_OWNER_ID=
+```
+start.py          installs on first run, then starts the app
+config.yaml       runtime (local or modal), pipeline toggles, weights
+shuffle/
+  engine/         watches playback, grades it, queues the next song
+  music/          finds songs and matches them on Spotify
+  audio/          previews, embeddings, analysis (extractors/)
+  galaxy/         the 3D map of your library
+  web/            local server and the setup page
+  setup/          setup checks, Spotify sign-in, cloud deploy
+  cloud/          Modal
+  remote/         Discord phone remote
+frontend/         the 3D galaxy (React)
+tests/
 ```
 
 ```bash
-pytest -v                                   # backend tests
-cd frontend && npm test && npm run build    # frontend tests + production build
+python -m pytest                            # backend tests
+cd frontend && npm test && npm run build    # frontend tests and build
+cd frontend && npm run dev                  # hot reload at :5173 (/playground needs no backend)
 ```
+
+Settings and secrets live in `.env` (see [`.env.example`](.env.example)); the setup page writes it.
 
 </details>
 
@@ -90,10 +84,9 @@ cd frontend && npm test && npm run build    # frontend tests + production build
 
 | Symptom | Fix |
 | :--- | :--- |
-| Galaxy is frozen and says it can't reach the server | Run `python server.py` in a terminal. The page reconnects by itself. |
-| `server.py` says the UI isn't built | `cd frontend && npm install && npm run build`, or just re-run `python setup_wizard.py`. |
-| Spotify login says *INVALID_CLIENT: Invalid redirect URI* | The Redirect URI in your Spotify app must be exactly `http://127.0.0.1:8888/callback`. Click **Save** on the dashboard. |
-| Discord test fails | The wizard says which part failed (token, channel, or permissions). |
+| Galaxy is frozen and says it can't reach the server | Start Smarter Shuffle again. The page reconnects by itself. |
+| Spotify says *INVALID_CLIENT: Invalid redirect URI* | The Redirect URI in your Spotify app must match the one on the setup page exactly. Click **Save** on Spotify's dashboard. |
+| Installing fails on the first run | Check your connection and start it again; it continues where it stopped. |
 
 ---
 
@@ -101,11 +94,11 @@ cd frontend && npm test && npm run build    # frontend tests + production build
 
 Standard shuffle modes trap listeners inside narrow label loops or random noise. **Smarter Shuffle** hijacks your active Spotify playback queue (`POST /me/player/queue`) while you listen from **desktop, mobile, or CarPlay**:
 
-- **Library-Aware Filtering + `blend` Knob:** Reads your seed playlist, Liked Songs (`main.known_songs`), and play history (`store.db`), normalizing remaster/live/edit titles (`pipeline.song_key`) so **new** picks (`near` / `mid` / `far`) skip songs in your library or history, while the `blend` knob (`0..1`) controls how often it mixes in **old favorites** from that library (`old_songs.choose_old`).
-- **Standing Multi-Band Pool (`pool.py` + `picking.py`):** A background `Filler` thread keeps four bands pre-matched on Spotify and pre-analyzed off the queue path (`near` via YouTube Music, `mid` via Last.fm/Deezer 1–2 hops, `far` via neighbouring genres with `dsp_flow` tempo/key hand-offs, and `old` forgotten library tracks), steered live by `reach` and `blend`.
-- **Zero-LLM Taste Magnet + Receipts (`brain.py` + `explain.py`):** Grades scrub-back replays (`+2.5`), full listens (`+1.0`), meh skips (`-0.3`), and instant skips (`-1.0`) via Rocchio vector math (`0.6·session + 0.25·longtime + 0.15·og`), writing a ≤300-char explanation straight into your seed playlist bio.
-- **Phone Control via Discord (`remote_discord.py`):** Posts each queued pick to Discord with interactive buttons (`More like this`, `Not this`, `Wilder`, `Calmer`, `More old`, `More new`) plus `/status`, `/pause`, and `/resume`.
-- **One Config Fuse Box, Two Runtimes (`config.yaml`):** Run on **Modal serverless** (`python setup_modal.py` guided setup with 1-min CPU cron + T4 GPU on demand) or **locally** (`python server.py`, `python app_gui.py`, or `python main.py`).
+- **Library-Aware Filtering + `blend` Knob:** Reads your seed playlist, Liked Songs (`runner.known_songs`), and play history (`store.db`), normalizing remaster/live/edit titles (`pipeline.song_key`) so **new** picks (`near` / `mid` / `far`) skip songs in your library or history, while the `blend` knob (`0..1`) controls how often it mixes in **old favorites** from that library (`old_songs.choose_old`).
+- **Standing Multi-Band Pool (`shuffle/engine/pool.py` + `picking.py`):** A background `Filler` thread keeps four bands pre-matched on Spotify and pre-analyzed off the queue path (`near` via YouTube Music, `mid` via Last.fm/Deezer 1–2 hops, `far` via neighbouring genres with `dsp_flow` tempo/key hand-offs, and `old` forgotten library tracks), steered live by `reach` and `blend`.
+- **Zero-LLM Taste Magnet + Receipts (`shuffle/engine/brain.py` + `explain.py`):** Grades scrub-back replays (`+2.5`), full listens (`+1.0`), meh skips (`-0.3`), and instant skips (`-1.0`) via Rocchio vector math (`0.6·session + 0.25·longtime + 0.15·og`), writing a ≤300-char explanation straight into your seed playlist bio.
+- **Phone Control via Discord (`shuffle/remote/discord_bot.py`):** Posts each queued pick to Discord with interactive buttons (`More like this`, `Not this`, `Wilder`, `Calmer`, `More old`, `More new`) plus `/status`, `/pause`, and `/resume`.
+- **One Config Fuse Box, Two Runtimes (`config.yaml`):** Run on **Modal serverless** (deployed from the setup page: 1-min CPU cron + T4 GPU on demand) or **locally** (`python start.py`).
 
 ---
 
@@ -140,10 +133,10 @@ Built with **React 19, React Three Fiber, Drei, and Postprocessing Bloom** (`fro
   <img src="docs/media/architecture-overview.png" alt="System topology showing Playback Daemon, Standing Pool, Reach and Blend Taste Magnet, Discord Remote, Modal vs Local runtimes, and 3D Song Galaxy" width="920" />
 </div>
 
-1. **Playback & Pool (`daemon.py` + `pool.py`):** `daemon.poll_loop` checks Spotify playback every `5s`, grades track transitions into SQLite (`store.db`), and queues instantly from the standing pool (`pipeline.queue_from_pool`).
-2. **Reach & Blend (`picking.py` + `controls.py`):** `blend` (`0..1`) controls the share of old library favorites vs. new discoveries; `reach` (`0..1`) shifts odds across `near` (`1 - reach`), `mid` (`0.65 * reach`), and `far` (`0.35 * reach`).
-3. **Local Server & Live UI (`server.py`):** FastAPI + WebSocket server on `127.0.0.1:8787` streaming `playback_tick`, `reward_event`, `queue_decision`, and `planet_added` events to the 3D Song Galaxy.
-4. **Serverless Modal (`modal_app.py` + `setup_modal.py`):** A lightweight `0.25 CPU` cron checks Spotify every minute and wakes `run_active_poller`, which invokes `AudioExtractorWorker` (T4 GPU with memory snapshots) only for uncached tracks.
+1. **Playback & Pool (`shuffle/engine/daemon.py` + `pool.py`):** `daemon.poll_loop` checks Spotify playback every `5s`, grades track transitions into SQLite (`store.db`), and queues instantly from the standing pool (`pipeline.queue_from_pool`).
+2. **Reach & Blend (`shuffle/engine/picking.py` + `controls.py`):** `blend` (`0..1`) controls the share of old library favorites vs. new discoveries; `reach` (`0..1`) shifts odds across `near` (`1 - reach`), `mid` (`0.65 * reach`), and `far` (`0.35 * reach`).
+3. **Local Server & Live UI (`shuffle/web/server.py`):** FastAPI + WebSocket server on `127.0.0.1:8787` streaming `playback_tick`, `reward_event`, `queue_decision`, and `planet_added` events to the 3D Song Galaxy.
+4. **Serverless Modal (`shuffle/cloud/modal_app.py`):** A lightweight `0.25 CPU` cron checks Spotify every minute and wakes `run_active_poller`, which invokes `AudioExtractorWorker` (T4 GPU with memory snapshots) only for uncached tracks.
 
 ---
 
@@ -157,11 +150,11 @@ Toggle any module in [`config.yaml`](config.yaml)—`brain.rerank_candidate()` a
 
 | Module | File | Default | Role |
 | :--- | :--- | :---: | :--- |
-| **MuQ-MuLan-large** | [`extractors/mulan.py`](extractors/mulan.py) | `true` | Joint audio-text 512-d space; falls back to `LAION-CLAP` → deterministic stub (128-d stubs are never cached) |
-| **Music Flamingo** | [`extractors/flamingo.py`](extractors/flamingo.py) | `false` | `nvidia/music-flamingo-2601-hf` critic JSON embedded via MuLan text (`75/25` Master Vector blend) |
-| **HTDemucs 4-Stem** | [`extractors/demucs.py`](extractors/demucs.py) | `false` | Splits `vocals`, `drums`, `bass`, `other` stems and embeds each independently |
-| **DSP (`librosa`)** | [`extractors/dsp.py`](extractors/dsp.py) | `true` | Extracts BPM (half/double-time aware), musical key, and RMS loudness dB |
-| **TikTok Edit Canary** | [`extractors/tiktok_canary.py`](extractors/tiktok_canary.py) | `true` | Deezer `"slowed"` / `"sped up"` hit counts + optional Last.fm tags |
-| **Custom Vibe Axes** | [`vibe_axes.py`](vibe_axes.py) | `true` | `normalize(mean(pos_vecs) - mean(neg_vecs))` directional steering vectors |
+| **MuQ-MuLan-large** | [`mulan.py`](shuffle/audio/extractors/mulan.py) | `true` | Joint audio-text 512-d space; falls back to `LAION-CLAP` → deterministic stub (128-d stubs are never cached) |
+| **Music Flamingo** | [`flamingo.py`](shuffle/audio/extractors/flamingo.py) | `false` | `nvidia/music-flamingo-2601-hf` critic JSON embedded via MuLan text (`75/25` Master Vector blend) |
+| **HTDemucs 4-Stem** | [`demucs.py`](shuffle/audio/extractors/demucs.py) | `false` | Splits `vocals`, `drums`, `bass`, `other` stems and embeds each independently |
+| **DSP (`librosa`)** | [`dsp.py`](shuffle/audio/extractors/dsp.py) | `true` | Extracts BPM (half/double-time aware), musical key, and RMS loudness dB |
+| **TikTok Edit Canary** | [`tiktok_canary.py`](shuffle/audio/extractors/tiktok_canary.py) | `true` | Deezer `"slowed"` / `"sped up"` hit counts + optional Last.fm tags |
+| **Custom Vibe Axes** | [`vibe_axes.py`](shuffle/audio/vibe_axes.py) | `true` | `normalize(mean(pos_vecs) - mean(neg_vecs))` directional steering vectors |
 
 

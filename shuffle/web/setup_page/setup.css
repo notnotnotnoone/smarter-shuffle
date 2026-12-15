@@ -1,0 +1,182 @@
+/* Setup page. Same palette and type as the 3D galaxy, so it reads as one product. */
+
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --space: #05060b;
+  --surface: #0d101a;
+  --surface-2: #141826;
+  --ink: #e9edf5;
+  --ink-soft: #9aa3b7;
+  --line: rgba(233, 237, 245, 0.12);
+  --line-strong: rgba(233, 237, 245, 0.26);
+  --live: #7dffb2;
+  --bad: #ff8080;
+  --display: "Inter Tight", system-ui, "Segoe UI", sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 19rem 1fr;
+  background: var(--space);
+  color: var(--ink);
+  font: 1rem/1.55 var(--body);
+}
+
+h1, h2, .brand { font-family: var(--display); letter-spacing: -0.015em; line-height: 1.15; }
+h1 { font-size: 2.25rem; font-weight: 800; margin: 0 0 0.75rem; }
+h2 { font-size: 1.15rem; font-weight: 700; margin: 0 0 0.5rem; }
+a { color: inherit; }
+
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 1.5rem;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.brand { font-size: 1.25rem; font-weight: 800; margin: 0 0 3rem; }
+
+/* The steps sit on an orbit line; each lights up when it is done. */
+#steps { list-style: none; margin: 0; padding: 0; position: relative; }
+#steps::before { content: ""; position: absolute; left: 0.55rem; top: 1.25rem; bottom: 1.25rem; width: 1px; background: var(--line-strong); }
+#steps button {
+  all: unset;
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+#steps button:disabled { cursor: default; opacity: 0.45; }
+#steps button:focus-visible { outline: 2px solid var(--live); outline-offset: 4px; border-radius: 4px; }
+#steps i { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); }
+#steps span { display: flex; flex-direction: column; font-weight: 600; }
+#steps small { font-weight: 400; font-size: 0.82rem; color: var(--ink-soft); }
+#steps [aria-current="step"] { color: var(--ink); }
+#steps [aria-current="step"] i { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(233, 237, 245, 0.12); }
+#steps .done i { background: var(--live); border-color: var(--live); }
+
+.quiet { margin-top: auto; color: var(--ink-soft); font-size: 0.9rem; }
+
+main { padding: clamp(1.5rem, 6vw, 5rem); max-width: 56rem; width: 100%; }
+.lead { color: var(--ink-soft); font-size: 1.1rem; max-width: 34rem; margin: 0 0 2rem; }
+
+.howto { list-style: none; counter-reset: how; margin: 0 0 2rem; padding: 0; }
+.howto li { counter-increment: how; position: relative; padding: 0 0 1.25rem 2.75rem; max-width: 40rem; }
+.howto li::before {
+  content: counter(how);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font: 700 0.85rem var(--display);
+}
+.howto li > a.button, .howto li > .copy { display: flex; width: fit-content; margin-top: 0.6rem; }
+.howto.small { font-size: 0.9rem; color: var(--ink-soft); }
+
+.copy { align-items: center; gap: 0.5rem; padding: 0.35rem 0.35rem 0.35rem 0.9rem; border: 1px dashed var(--line-strong); border-radius: 10px; }
+code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
+
+form { max-width: 28rem; margin: 0 0 1.5rem; }
+label { display: block; font-weight: 600; margin-bottom: 1rem; }
+label small { display: block; font-weight: 400; color: var(--ink-soft); }
+input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font: 0.95rem var(--mono);
+}
+input:focus-visible { outline: 2px solid var(--live); outline-offset: 1px; }
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.95rem var(--body);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+button:hover:not(:disabled), .button:hover { border-color: var(--ink); }
+button:active:not(:disabled), .button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.5; cursor: progress; }
+button:focus-visible, .button:focus-visible, summary:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+.primary { background: var(--live); border-color: var(--live); color: #04140b; }
+.primary:hover:not(:disabled) { background: #a5ffcb; border-color: #a5ffcb; }
+.big { font-size: 1.1rem; padding: 0.9rem 2.25rem; }
+
+.note { margin: 0.75rem 0; min-height: 1.5rem; max-width: 34rem; }
+.note.bad { color: var(--bad); }
+.note.good, .done-line { color: var(--live); }
+.hint { color: var(--ink-soft); font-size: 0.9rem; max-width: 34rem; margin-top: 2rem; }
+
+.banner { padding: 0.9rem 1.1rem; border: 1px solid var(--bad); border-radius: 12px; }
+
+#filter { max-width: 28rem; margin-bottom: 1.25rem; font-family: var(--body); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem; }
+.grid button { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0.5rem; padding: 0.6rem; border-radius: 14px; border-color: var(--line); background: var(--surface); text-align: left; }
+.grid button[aria-selected="true"] { border-color: var(--live); box-shadow: 0 0 0 1px var(--live); }
+.grid img, .grid .blank { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
+.grid b { font-size: 0.92rem; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.grid small { color: var(--ink-soft); font-weight: 400; }
+
+details { margin-top: 1.5rem; }
+summary { cursor: pointer; color: var(--ink-soft); width: fit-content; }
+details[open] > summary { margin-bottom: 1.25rem; }
+
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.choices button { flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 1.25rem; border-radius: 16px; background: var(--surface); text-align: left; }
+.choices b { font: 700 1.15rem var(--display); }
+.choices span { color: var(--ink-soft); font-weight: 400; }
+.choices [aria-checked="true"] { border-color: var(--live); box-shadow: 0 0 0 1px var(--live); }
+
+.box { border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; margin-bottom: 1.25rem; max-width: 40rem; }
+.box p:first-of-type { margin-top: 0; }
+.job { margin-bottom: 1.25rem; max-width: 40rem; }
+pre { max-height: 16rem; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.9rem; font: 0.8rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.extras { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.extras form { margin-bottom: 2.5rem; }
+.tag { font: 600 0.75rem var(--body); color: var(--live); border: 1px solid var(--live); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
+
+@media (max-width: 46rem) {
+  body { display: block; }
+  .rail { position: static; height: auto; padding: 1rem 1.25rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .brand { margin-bottom: 0.75rem; }
+  #steps { display: flex; justify-content: space-between; }
+  #steps::before { display: none; }
+  #steps button { padding: 0.25rem; }
+  #steps span { display: none; }
+  h1 { font-size: 1.75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

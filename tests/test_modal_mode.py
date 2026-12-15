@@ -1,7 +1,7 @@
-import runtime_client
-import server
-import store
-from config import AppConfig
+from shuffle.cloud import runtime_client
+from shuffle.web import server
+from shuffle import store
+from shuffle.config import AppConfig
 
 
 def test_random_stand_in_vectors_are_never_cached(tmp_path, monkeypatch):
@@ -31,4 +31,4 @@ def test_rebuild_says_when_positions_are_random(tmp_path):
                         extract_fn=lambda t, a: {"master_vec": [float(t[-1])] * 128})
     eng.save_config({"seed_playlist": "demo"})
     eng.rebuild()
-    assert any("random" in line and "setup_modal.py" in line for line in eng.logs)
+    assert any("random" in line and "/setup" in line for line in eng.logs)

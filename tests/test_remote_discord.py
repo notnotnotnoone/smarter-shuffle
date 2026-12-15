@@ -1,10 +1,9 @@
-import app_gui
-import daemon
-import pool
-import remote_discord as rd
-import store
-from config import DiscoveryConfig
-from controls import Controls
+from shuffle.engine import daemon
+from shuffle.engine import pool
+from shuffle.remote import discord_bot as rd
+from shuffle import store
+from shuffle.config import DiscoveryConfig
+from shuffle.engine.controls import Controls
 
 OWNER, OTHER = 1, 2
 
@@ -111,7 +110,7 @@ def test_bad_token_does_not_break_the_engine(tmp_path, monkeypatch):
 
 
 def test_engine_posts_picks_and_stops_the_bot(tmp_path, monkeypatch):
-    import pipeline
+    from shuffle.engine import pipeline
     from test_engine_wiring import run_engine
 
     class Bot:
@@ -132,13 +131,3 @@ def test_engine_posts_picks_and_stops_the_bot(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "queue_from_pool", from_pool)
     run_engine(tmp_path, monkeypatch, lambda kw, filler: kw["queue_fn"]("p", 1.0))
     assert bot.posted == [("x", "t9")] and bot.stopped
-
-
-def test_launcher_exports_remote_keys(monkeypatch):
-    for name in ("DISCORD_BOT_TOKEN", "LASTFM_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    import os
-
-    app_gui.export_env({"discord_token": "tok", "lastfm_key": ""})
-    assert os.environ["DISCORD_BOT_TOKEN"] == "tok" and "LASTFM_API_KEY" not in os.environ
-    monkeypatch.delenv("DISCORD_BOT_TOKEN")

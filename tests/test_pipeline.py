@@ -6,7 +6,7 @@ def _vec(seed, n=128):
 
 
 def _seed_db(path):
-    import store
+    from shuffle import store
     store.init_db(path)
     store.log_play(path, "liked1", None, 200000, 1.0)
     store.log_play(path, "liked2", None, 200000, 2.5)
@@ -18,8 +18,8 @@ def _meta(tid):
 
 
 def test_build_taste_shapes_and_fallback(monkeypatch, tmp_path):
-    import embed
-    import pipeline
+    from shuffle.audio import embed
+    from shuffle.engine import pipeline
 
     db = str(tmp_path / "t.db")
     _seed_db(db)
@@ -33,8 +33,8 @@ def test_build_taste_shapes_and_fallback(monkeypatch, tmp_path):
 
 
 def test_rank_and_pick_returns_pick_and_reason(monkeypatch):
-    import embed
-    import pipeline
+    from shuffle.audio import embed
+    from shuffle.engine import pipeline
 
     monkeypatch.setattr(embed, "get_vector", lambda t, a: _vec(t))
     cands = [{"yt_id": f"v{i}", "title": f"Song {i}", "artist": "A"} for i in range(6)]
@@ -44,13 +44,13 @@ def test_rank_and_pick_returns_pick_and_reason(monkeypatch):
 
 
 def test_rank_empty_returns_none_none():
-    import pipeline
+    from shuffle.engine import pipeline
     assert pipeline.rank_and_pick([], [0.0] * 128, None) == (None, None)
 
 
 def test_queue_next_queues_and_reasons(monkeypatch, tmp_path):
-    import embed
-    import pipeline
+    from shuffle.audio import embed
+    from shuffle.engine import pipeline
 
     db = str(tmp_path / "t.db")
     _seed_db(db)
@@ -79,7 +79,7 @@ def test_queue_next_queues_and_reasons(monkeypatch, tmp_path):
 
 
 def test_queue_next_never_raises():
-    import pipeline
+    from shuffle.engine import pipeline
 
     class Bad:
         def __getattr__(self, _):
@@ -89,8 +89,8 @@ def test_queue_next_never_raises():
 
 
 def test_sqlite_embedding_cache_avoids_repeat_embed(monkeypatch, tmp_path):
-    import embed
-    import pipeline
+    from shuffle.audio import embed
+    from shuffle.engine import pipeline
 
     db = str(tmp_path / "cache.db")
     _seed_db(db)
@@ -111,8 +111,8 @@ def test_sqlite_embedding_cache_avoids_repeat_embed(monkeypatch, tmp_path):
 
 
 def test_queue_next_filters_seen_and_uses_real_receipts(monkeypatch, tmp_path):
-    import embed
-    import pipeline
+    from shuffle.audio import embed
+    from shuffle.engine import pipeline
 
     db = str(tmp_path / "filter.db")
     _seed_db(db)  # liked1 (1.0), liked2 (2.5), hated1 (-1.0)
@@ -145,7 +145,7 @@ def test_queue_next_filters_seen_and_uses_real_receipts(monkeypatch, tmp_path):
 
 
 def test_select_seeds_skips_disliked_prev(tmp_path):
-    import main
+    from shuffle.engine import runner as main
     db = str(tmp_path / "seeds.db")
     _seed_db(db)
 

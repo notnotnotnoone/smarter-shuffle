@@ -1,5 +1,5 @@
 def test_reward_grades(tmp_path):
-    from store import init_db, log_play, get_recent
+    from shuffle.store import init_db, log_play, get_recent
     db = str(tmp_path / "t.db")
     init_db(db)
     log_play(db, "abc", skipped_at_ms=8000, duration_ms=200000, reward=-1.0)
@@ -10,7 +10,7 @@ def test_reward_grades(tmp_path):
 
 
 def test_embedding_cache_roundtrip(tmp_path):
-    from store import init_db, get_embedding, put_embedding
+    from shuffle.store import init_db, get_embedding, put_embedding
     db = str(tmp_path / "e.db")
     init_db(db)
     assert get_embedding(db, "Artist - Song") is None

@@ -1,5 +1,5 @@
-import daemon
-import pipeline
+from shuffle.engine import daemon
+from shuffle.engine import pipeline
 
 
 def playing(tid, pos):
@@ -24,7 +24,7 @@ def test_poll_loop_reports_ticks_and_grades(tmp_path, monkeypatch):
 
 
 def test_queue_next_reports_the_decision_and_uses_route_target(tmp_path, monkeypatch):
-    import store
+    from shuffle import store
     db = str(tmp_path / "s.db")
     store.init_db(db)
     monkeypatch.setattr(pipeline.spotify_map, "map_to_spotify",

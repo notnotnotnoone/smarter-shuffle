@@ -1,11 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
 
-import server
+from shuffle.web import server
 
 
 class _Engine:
     clients: set = set()
+    root = "."
 
     def state(self):
         return {}
@@ -32,10 +33,3 @@ def test_unknown_api_path_is_404_not_the_page(ui):
 def test_cannot_read_files_outside_dist(ui):
     assert "app" in ui.get("/..%2f..%2fetc/passwd").text
 
-
-def test_startup_report_guides_the_user():
-    msg = "\n".join(server.startup_report({}, has_ui=False))
-    assert "setup_wizard.py" in msg and "npm run build" in msg
-    ok = "\n".join(server.startup_report(
-        {"SPOTIFY_CLIENT_ID": "a", "SPOTIFY_CLIENT_SECRET": "b", "SPOTIFY_REFRESH_TOKEN": "c", "SEED_PLAYLIST_ID": "d"}, True))
-    assert "Spotify is configured" in ok and "127.0.0.1:8787" in ok

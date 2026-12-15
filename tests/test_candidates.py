@@ -1,11 +1,11 @@
 def test_dedupes():
-    from candidates import dedupe
+    from shuffle.music.candidates import dedupe
     inp = [{"yt_id": "a"}, {"yt_id": "a"}, {"yt_id": "b"}]
     assert [x["yt_id"] for x in dedupe(inp)] == ["a", "b"]
 
 
 def test_dedupe_preserves_first_occurrence():
-    from candidates import dedupe
+    from shuffle.music.candidates import dedupe
     inp = [
         {"yt_id": "a", "title": "first"},
         {"yt_id": "a", "title": "second"},
@@ -19,7 +19,7 @@ def test_dedupe_preserves_first_occurrence():
 
 
 def test_get_candidates_uses_watch_playlist_and_dedupes(monkeypatch):
-    import candidates as c
+    from shuffle.music import candidates as c
 
     calls = []
 
@@ -42,7 +42,7 @@ def test_get_candidates_uses_watch_playlist_and_dedupes(monkeypatch):
 
 
 def test_get_candidates_limits_seeds_and_total(monkeypatch):
-    import candidates as c
+    from shuffle.music import candidates as c
 
     seen = []
 
@@ -65,7 +65,7 @@ def test_get_candidates_limits_seeds_and_total(monkeypatch):
 
 
 def test_get_candidates_survives_seed_errors(monkeypatch):
-    import candidates as c
+    from shuffle.music import candidates as c
 
     class FakeYT:
         def get_watch_playlist(self, videoId=None, limit=20):

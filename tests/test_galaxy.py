@@ -3,7 +3,7 @@ import random
 
 
 def test_dump_vectors_writes_xyz(tmp_path):
-    import galaxy
+    from shuffle.galaxy import projection as galaxy
 
     rng = random.Random(7)
     tracks = [{"id": f"t{i}", "title": f"Song {i}", "artist": "A",
@@ -18,7 +18,7 @@ def test_dump_vectors_writes_xyz(tmp_path):
 
 
 def test_dump_vectors_empty_writes_empty_list(tmp_path):
-    import galaxy
+    from shuffle.galaxy import projection as galaxy
 
     p = str(tmp_path / "g.json")
     galaxy.dump_vectors([], p)

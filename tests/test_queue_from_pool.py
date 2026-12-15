@@ -1,10 +1,10 @@
 import time
 
-import explain
-import pipeline
-import store
-from config import DiscoveryConfig, RerankWeights
-from controls import Controls
+from shuffle.engine import explain
+from shuffle.engine import pipeline
+from shuffle import store
+from shuffle.config import DiscoveryConfig, RerankWeights
+from shuffle.engine.controls import Controls
 
 W = RerankWeights().as_dict()
 

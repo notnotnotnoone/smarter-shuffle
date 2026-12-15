@@ -1,6 +1,6 @@
-import store
-from config import DiscoveryConfig, load_config
-from controls import Controls
+from shuffle import store
+from shuffle.config import DiscoveryConfig, load_config
+from shuffle.engine.controls import Controls
 
 
 def db(tmp_path):

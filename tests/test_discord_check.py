@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-import discord_check as dc
+from shuffle.remote import discord_check as dc
 
 
 def _resp(status, body=None):

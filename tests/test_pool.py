@@ -1,8 +1,8 @@
 import time
 
-import pool
-import store
-from config import DiscoveryConfig
+from shuffle.engine import pool
+from shuffle import store
+from shuffle.config import DiscoveryConfig
 
 
 def mapped(sp, title, artist):
@@ -45,7 +45,7 @@ def test_fill_reaches_band_targets(tmp_path):
 
 
 def test_known_songs_and_known_matches_never_enter(tmp_path):
-    import pipeline
+    from shuffle.engine import pipeline
 
     known = {"ids": {"sp-near1"}, "songs": {pipeline.song_key("near0", "near-artist0")}, "library": []}
     db, f = filler(tmp_path, known=known)

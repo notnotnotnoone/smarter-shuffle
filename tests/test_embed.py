@@ -1,16 +1,16 @@
 def test_cache_hit():
-    from embed import _cache_get, _cache_put
+    from shuffle.audio.embed import _cache_get, _cache_put
     _cache_put("x тун", [0.1, 0.2])
     assert _cache_get("x тун") == [0.1, 0.2]
 
 
 def test_embed_preview_missing_file_returns_none():
-    from embed import embed_preview
+    from shuffle.audio.embed import embed_preview
     assert embed_preview("whatever-missing.mp3") is None
 
 
 def test_embed_preview_real_file_returns_128d(tmp_path):
-    from embed import embed_preview
+    from shuffle.audio.embed import embed_preview
     p = tmp_path / "clip.mp3"
     p.write_bytes(b"fake-audio-bytes-123")
     v = embed_preview(str(p))
@@ -19,7 +19,7 @@ def test_embed_preview_real_file_returns_128d(tmp_path):
 
 
 def test_get_vector_cache_avoids_network(monkeypatch):
-    import embed as e
+    from shuffle.audio import embed as e
     e._cache_put("A - T", [0.5, 0.5])
 
     def boom(*a, **k):
@@ -30,14 +30,14 @@ def test_get_vector_cache_avoids_network(monkeypatch):
 
 
 def test_get_vector_miss_no_preview_returns_none(monkeypatch):
-    import embed as e
+    from shuffle.audio import embed as e
     e._CACHE.clear()
     monkeypatch.setattr(e, "fetch_deezer_preview", lambda t, a: None)
     assert e.get_vector("Nope", "Nobody") is None
 
 
 def test_get_vector_miss_embeds_and_caches(monkeypatch, tmp_path):
-    import embed as e
+    from shuffle.audio import embed as e
     e._CACHE.clear()
     p = tmp_path / "prev.mp3"
     p.write_bytes(b"fake")
@@ -48,7 +48,7 @@ def test_get_vector_miss_embeds_and_caches(monkeypatch, tmp_path):
 
 
 def test_get_vector_deezer_exception_returns_none(monkeypatch):
-    import embed as e
+    from shuffle.audio import embed as e
     e._CACHE.clear()
 
     def boom(*a, **k):
@@ -59,7 +59,7 @@ def test_get_vector_deezer_exception_returns_none(monkeypatch):
 
 
 def test_fetch_deezer_preview_network_error_returns_none(monkeypatch):
-    import embed as e
+    from shuffle.audio import embed as e
     import requests
 
     def boom(*a, **k):
@@ -70,7 +70,7 @@ def test_fetch_deezer_preview_network_error_returns_none(monkeypatch):
 
 
 def test_get_vector_embed_exception_returns_none(monkeypatch, tmp_path):
-    import embed as e
+    from shuffle.audio import embed as e
     e._CACHE.clear()
     p = tmp_path / "prev.mp3"
     p.write_bytes(b"fake")

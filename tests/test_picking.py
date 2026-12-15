@@ -1,6 +1,6 @@
 import pytest
 
-from picking import band_odds, roll_band, roll_side
+from shuffle.engine.picking import band_odds, roll_band, roll_side
 
 
 def test_band_odds_at_default_reach():

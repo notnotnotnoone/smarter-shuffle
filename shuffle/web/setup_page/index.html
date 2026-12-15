@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up Smarter Shuffle</title>
+  <link rel="stylesheet" href="/setup/setup.css">
+</head>
+<body>
+  <aside class="rail">
+    <p class="brand">Smarter Shuffle</p>
+    <nav aria-label="Setup steps">
+      <ol id="steps">
+        <li><button type="button" data-step="keys"><i></i><span>Connect Spotify<small>One-time, about 2 minutes</small></span></button></li>
+        <li><button type="button" data-step="signin"><i></i><span>Sign in<small>Allow it to queue songs</small></span></button></li>
+        <li><button type="button" data-step="playlist"><i></i><span>Pick a playlist<small>What it learns your taste from</small></span></button></li>
+        <li><button type="button" data-step="run"><i></i><span>Start listening<small>Choose where it runs</small></span></button></li>
+      </ol>
+    </nav>
+    <a class="quiet" id="galaxy-link" href="/" hidden>Open the galaxy</a>
+  </aside>
+
+  <main>
+    <p class="banner" id="offline" role="alert" hidden>
+      Smarter Shuffle isn't running any more. Double-click <b>Start.bat</b> again, then this page carries on.
+    </p>
+
+    <section data-panel="keys" hidden>
+      <h1>Connect your Spotify</h1>
+      <p class="lead">Spotify asks everyone to create their own free “app” so this can control their playback. You only do it once.</p>
+      <ol class="howto">
+        <li>
+          Open Spotify's developer page and press <b>Create app</b>. Any name and description work.
+          <a class="button ghost" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Open Spotify developer page</a>
+        </li>
+        <li>
+          Paste this into <b>Redirect URIs</b>, press <b>Add</b>, tick <b>Web API</b>, then <b>Save</b>.
+          <span class="copy"><code id="redirect"></code><button type="button" class="ghost" data-copy="redirect">Copy</button></span>
+        </li>
+        <li>Open the app's <b>Settings</b>. Copy the two values below from there.</li>
+      </ol>
+      <form id="keys-form" autocomplete="off">
+        <label>Client ID<input name="client_id" spellcheck="false" required></label>
+        <label>Client secret<small>Press “View client secret” to see it</small><input name="client_secret" type="password" required></label>
+        <button class="primary">Check and save</button>
+        <p class="note" role="status"></p>
+      </form>
+    </section>
+
+    <section data-panel="signin" hidden>
+      <h1>Sign in to Spotify</h1>
+      <p class="lead">Spotify will ask you to allow your new app to see what's playing, add songs to your queue and read your library.</p>
+      <p class="done-line" id="signed-in" hidden>You're signed in.</p>
+      <button type="button" class="primary" id="signin-button">Sign in with Spotify</button>
+      <p class="note" role="status" id="signin-note"></p>
+      <p class="hint">Saw <b>INVALID_CLIENT: Invalid redirect URI</b>? The address in your Spotify app must be exactly <code data-mirror="redirect"></code>, and you have to press Save.</p>
+    </section>
+
+    <section data-panel="playlist" hidden>
+      <h1>Pick your playlist</h1>
+      <p class="lead">Choose one that sounds like you. While you play it, Smarter Shuffle chooses what comes next.</p>
+      <input type="search" id="filter" placeholder="Search your playlists" aria-label="Search your playlists">
+      <div id="playlists" class="grid" role="listbox" aria-label="Your playlists"></div>
+      <p class="note" role="status" id="playlist-note"></p>
+      <details>
+        <summary>It's not in the list</summary>
+        <form id="link-form">
+          <label>Playlist link<small>In Spotify: right-click the playlist, Share, Copy link</small><input name="value" spellcheck="false" required></label>
+          <button class="ghost">Use this link</button>
+          <p class="note" role="status"></p>
+        </form>
+      </details>
+    </section>
+
+    <section data-panel="run" hidden>
+      <h1>Where should it run?</h1>
+      <div class="choices" role="radiogroup" aria-label="Where it runs">
+        <button type="button" role="radio" data-mode="local"><b>On this computer</b><span>Free. Works while this window is open.</span></button>
+        <button type="button" role="radio" data-mode="modal"><b>In the cloud</b><span>Keeps working with your computer off. Uses a Modal account.</span></button>
+      </div>
+
+      <div id="cloud-box" class="box" hidden>
+        <p>Deploying installs Modal if needed, opens a sign-in tab the first time, copies your keys to your Modal account and starts it there.</p>
+        <button type="button" class="primary" data-job="cloud">Deploy to the cloud</button>
+      </div>
+
+      <div id="ui-box" class="box" hidden>
+        <p id="ui-text">The 3D galaxy is a one-time build of about a minute. Listening works without it.</p>
+        <button type="button" class="ghost" data-job="ui">Build the 3D galaxy</button>
+      </div>
+
+      <div class="job" id="job" hidden>
+        <p id="job-step" role="status"></p>
+        <details><summary>Show details</summary><pre id="job-log"></pre></details>
+      </div>
+
+      <button type="button" class="primary big" id="finish">Start listening</button>
+      <p class="note" role="status" id="finish-note"></p>
+
+      <div id="finished" class="box" hidden>
+        <h2>You're set</h2>
+        <p id="finished-text"></p>
+        <a class="button primary" href="/" id="finished-galaxy">Open the galaxy</a>
+        <p class="hint">Next time, just double-click <b>Start.bat</b>.</p>
+      </div>
+
+      <details class="extras">
+        <summary>Extras: phone remote and wider discovery (optional)</summary>
+        <form id="discord-form" autocomplete="off">
+          <h2>Discord phone remote <span class="tag" data-flag="discord" hidden>on</span></h2>
+          <ol class="howto small">
+            <li>At <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers</a>: New Application, Bot, Reset Token.</li>
+            <li>OAuth2, URL Generator: scopes <b>bot</b> and <b>applications.commands</b>, permissions <b>View Channels</b> and <b>Send Messages</b>. Open the link to invite it.</li>
+            <li>In Discord: Settings, Advanced, turn on Developer Mode. Right-click your channel, then your name, and Copy ID.</li>
+          </ol>
+          <label>Bot token<input name="token" type="password" required></label>
+          <label>Channel ID<input name="channel_id" inputmode="numeric" required></label>
+          <label>Your user ID<input name="owner_id" inputmode="numeric" required></label>
+          <button class="ghost">Send a test message</button>
+          <p class="note" role="status"></p>
+        </form>
+        <form id="lastfm-form" autocomplete="off">
+          <h2>Last.fm <span class="tag" data-flag="lastfm" hidden>on</span></h2>
+          <label>API key<small>Finds songs further from your usual taste</small><input name="key" type="password" required></label>
+          <button class="ghost">Save</button>
+          <p class="note" role="status"></p>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <script src="/setup/setup.js"></script>
+</body>
+</html>

@@ -3,8 +3,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import server
-import store
+from shuffle.web import server
+from shuffle import store
 
 
 class FakeSpotify:

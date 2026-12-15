@@ -4,7 +4,7 @@ import math
 
 
 def test_config_loads_fuse_box_and_env_override(tmp_path, monkeypatch):
-    from config import load_config
+    from shuffle.config import load_config
 
     p = tmp_path / "config.yaml"
     p.write_text(
@@ -32,7 +32,7 @@ def test_config_loads_fuse_box_and_env_override(tmp_path, monkeypatch):
 
 
 def test_device_loader_returns_valid_spec():
-    from device_loader import detect_device
+    from shuffle.audio.device_loader import detect_device
 
     spec = detect_device(prefer_4bit=True, max_cpu_threads=4)
     assert spec.device in ("cuda", "mps", "cpu")
@@ -43,7 +43,7 @@ def test_device_loader_returns_valid_spec():
 
 
 def test_audio_fetch_deezer_to_itunes_fallback_and_cloud_guard(monkeypatch, tmp_path):
-    import audio_fetch
+    from shuffle.audio import audio_fetch
 
     itunes_file = str(tmp_path / "itunes.m4a")
     (tmp_path / "itunes.m4a").write_bytes(b"fake-m4a")
@@ -65,7 +65,7 @@ def test_audio_fetch_deezer_to_itunes_fallback_and_cloud_guard(monkeypatch, tmp_
 
 
 def test_blend_master_vector_75_25_normalized():
-    from extractors.base import blend_master_vector
+    from shuffle.audio.extractors.base import blend_master_vector
 
     blended = blend_master_vector([1.0, 0.0], [0.0, 1.0], audio_weight=0.75)
     assert blended is not None
@@ -78,7 +78,7 @@ def test_blend_master_vector_75_25_normalized():
 
 
 def test_parse_critic_json_handles_fences_and_cot():
-    from extractors.flamingo import parse_critic_json
+    from shuffle.audio.extractors.flamingo import parse_critic_json
 
     raw = (
         "Let me analyze the beat and reverb...\n"
@@ -92,7 +92,7 @@ def test_parse_critic_json_handles_fences_and_cot():
 
 
 def test_dsp_key_estimation():
-    from extractors.dsp import estimate_key_from_chroma
+    from shuffle.audio.extractors.dsp import estimate_key_from_chroma
 
     # Strong C, E, G energy -> C major
     chroma = [1.0, 0.0, 0.1, 0.0, 0.9, 0.1, 0.0, 0.95, 0.0, 0.1, 0.0, 0.1]
@@ -101,7 +101,7 @@ def test_dsp_key_estimation():
 
 def test_tiktok_canary_counts_slowed_knockoffs(monkeypatch):
     import requests
-    from extractors.tiktok_canary import check_deezer_slowed_canary
+    from shuffle.audio.extractors.tiktok_canary import check_deezer_slowed_canary
 
     class FakeResp:
         status_code = 200
@@ -123,7 +123,7 @@ def test_tiktok_canary_counts_slowed_knockoffs(monkeypatch):
 
 
 def test_vibe_axes_compute_and_score():
-    from vibe_axes import compute_axis, score_active_axes, score_on_axis
+    from shuffle.audio.vibe_axes import compute_axis, score_active_axes, score_on_axis
 
     axis = compute_axis([[1.0, 0.0], [0.9, 0.1]], [[-1.0, 0.0], [-0.9, -0.1]])
     assert axis is not None
@@ -136,7 +136,7 @@ def test_vibe_axes_compute_and_score():
 
 
 def test_self_healing_reranker_renormalizes_missing_modules():
-    from brain import dsp_flow_score, rerank_candidate, stem_similarity
+    from shuffle.engine.brain import dsp_flow_score, rerank_candidate, stem_similarity
 
     weights = {
         "galaxy_proximity": 0.45,
@@ -161,7 +161,7 @@ def test_self_healing_reranker_renormalizes_missing_modules():
 
 
 def test_store_track_features_and_vibe_axes_roundtrip(tmp_path):
-    import store
+    from shuffle import store
 
     db = str(tmp_path / "feat.db")
     store.init_db(db)
@@ -184,7 +184,7 @@ def test_store_track_features_and_vibe_axes_roundtrip(tmp_path):
 
 
 def test_galaxy_persistent_transform_without_refitting(tmp_path, monkeypatch):
-    import galaxy
+    from shuffle.galaxy import projection as galaxy
 
     # Force fast PCA path (no slow UMAP JIT compile in unit test)
     import builtins
@@ -210,8 +210,8 @@ def test_galaxy_persistent_transform_without_refitting(tmp_path, monkeypatch):
 
 
 def test_pipeline_queue_next_with_modular_extract_fn(tmp_path):
-    import pipeline
-    import store
+    from shuffle.engine import pipeline
+    from shuffle import store
 
     db = str(tmp_path / "mod.db")
     store.init_db(db)

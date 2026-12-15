@@ -11,7 +11,7 @@ uvicorn[standard]
 httpx
 discord.py>=2.3
 
-# Optional serverless deployment (python setup_modal.py installs this):
+# Optional serverless deployment (the setup page installs this):
 # modal
 
 # Optional local audio stack (toggleable in config.yaml):

@@ -1,13 +1,13 @@
 import time
 
-import daemon
-import main
-import pipeline
-import pool
-import server
-import store
-from config import DiscoveryConfig
-from controls import Controls
+from shuffle.engine import daemon
+from shuffle.engine import runner as main
+from shuffle.engine import pipeline
+from shuffle.engine import pool
+from shuffle.web import server
+from shuffle import store
+from shuffle.config import DiscoveryConfig
+from shuffle.engine.controls import Controls
 
 
 def test_vetoed_track_is_skipped_once_when_it_starts(tmp_path, monkeypatch):
@@ -182,7 +182,7 @@ def test_a_saved_pause_is_lifted_when_no_remote_can_resume_it(tmp_path, monkeypa
 
 
 def test_a_saved_pause_is_kept_when_the_remote_is_there(tmp_path, monkeypatch):
-    import remote_discord
+    from shuffle.remote import discord_bot as remote_discord
 
     class Bot:
         def stop(self):

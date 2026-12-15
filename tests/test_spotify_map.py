@@ -1,4 +1,4 @@
-from spotify_map import map_to_spotify
+from shuffle.music.spotify_map import map_to_spotify
 
 
 def _item(tid="abc", name="Nightcall", artist="Kavinsky"):

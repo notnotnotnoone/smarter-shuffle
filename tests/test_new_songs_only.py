@@ -1,6 +1,6 @@
-import main
-import pipeline
-import store
+from shuffle.engine import runner as main
+from shuffle.engine import pipeline
+from shuffle import store
 
 
 class SP:

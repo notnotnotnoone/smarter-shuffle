@@ -1,6 +1,6 @@
 import json
 
-from scripts import backfill
+from shuffle.galaxy import backfill
 
 
 def test_backfill_maps_tracks_and_skips_failures(tmp_path, monkeypatch):
