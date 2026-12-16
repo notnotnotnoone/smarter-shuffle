@@ -35,7 +35,8 @@ def set_runtime(mode: str, path: str = paths.CONFIG) -> None:
 def read_state(env_path: str = paths.ENV, config_path: str = paths.CONFIG) -> dict:
     env = read_env(env_path)
     done = {
-        "keys": bool(env.get("SPOTIFY_CLIENT_ID") and env.get("SPOTIFY_CLIENT_SECRET")),
+        # New-style apps only need a Client ID (PKCE); a secret is optional for older apps.
+        "keys": bool(env.get("SPOTIFY_CLIENT_ID")),
         "signin": bool(env.get("SPOTIFY_REFRESH_TOKEN")),
         "playlist": bool(env.get("SEED_PLAYLIST_ID")),
     }
@@ -43,6 +44,7 @@ def read_state(env_path: str = paths.ENV, config_path: str = paths.CONFIG) -> di
         "done": done,
         "ready": all(done.values()),
         "client_id": env.get("SPOTIFY_CLIENT_ID", ""),
+        "has_secret": bool(env.get("SPOTIFY_CLIENT_SECRET")),
         "redirect_uri": env.get("SPOTIFY_REDIRECT_URI") or REDIRECT,
         "playlist_id": env.get("SEED_PLAYLIST_ID", ""),
         "runtime": load_config(config_path).runtime,

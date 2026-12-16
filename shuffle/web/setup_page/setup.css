@@ -153,6 +153,11 @@ button:focus-visible, .button:focus-visible, summary:focus-visible { outline: 2p
 details { margin-top: 1.5rem; }
 summary { cursor: pointer; color: var(--ink-soft); width: fit-content; }
 details[open] > summary { margin-bottom: 1.25rem; }
+details.legacy { margin: 0 0 1.25rem; max-width: 28rem; }
+details.legacy summary { font-size: 0.9rem; }
+.grid .liked { border-style: dashed; border-color: var(--line-strong); }
+.grid .liked:hover { border-color: var(--live); }
+.grid .liked .star { display: grid; place-items: center; font-size: 1.8rem; color: var(--live); }
 
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
 .choices button { flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 1.25rem; border-radius: 16px; background: var(--surface); text-align: left; }

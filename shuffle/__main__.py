@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import logging
 import os
 import sys
@@ -51,30 +52,47 @@ def headless() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="start.py", description="Smarter Shuffle.")
     parser.add_argument("command", nargs="?", default="app",
-                        choices=("app", "headless", "check", "test-discord", "backfill"),
-                        help="app (default): setup page and galaxy in your browser")
+                        choices=("app", "tui", "web", "headless", "check", "test-discord", "backfill"),
+                        help="app (default): terminal setup and launch console (use --web for the browser page)")
+    parser.add_argument("--web", action="store_true", help="use the browser setup page instead of the terminal UI")
     parser.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     args, rest = parser.parse_known_args(argv)
     if rest and args.command != "backfill":
         parser.error(f"unrecognized arguments: {' '.join(rest)}")
 
     os.chdir(paths.ROOT)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
     try:
         if args.command == "check":
             return check()
         if args.command == "test-discord":
             return test_discord()
-        if args.command == "headless":
-            return headless()
         if args.command == "backfill":
             from shuffle.galaxy import backfill
 
+            logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
             backfill.main(rest)
             return 0
+
+        want_tui = args.command == "tui" or (args.command == "app" and not args.web)
+        interactive = sys.stdin.isatty() and sys.stdout.isatty()
+        if want_tui and not interactive:
+            want_tui = False  # piped output or a service manager: fall back to the web server
+        if want_tui and importlib.util.find_spec("textual") is None:
+            print("The terminal UI needs `textual` (pip install -r requirements.txt). "
+                  "Opening the browser setup page instead.\n", flush=True)
+            want_tui = False
+        if want_tui:
+            from shuffle.tui.launcher import launch
+
+            return launch(open_browser=not args.no_browser)
+
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
+        if args.command == "headless":
+            return headless()
         from shuffle.web import server
 
         server.serve(open_browser=not args.no_browser)
+        return 0
     except KeyboardInterrupt:
         print("\nStopped.")
     return 0

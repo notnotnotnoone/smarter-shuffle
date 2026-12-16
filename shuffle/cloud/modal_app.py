@@ -81,15 +81,17 @@ extractor_image = (
 def _build_modal_spotify():
     """Build a non-interactive Spotify client from Modal secret env vars."""
     import spotipy
-    from spotipy.oauth2 import SpotifyOAuth
+    from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE
 
-    oauth = SpotifyOAuth(
+    kwargs = dict(
         client_id=os.environ["SPOTIFY_CLIENT_ID"],
-        client_secret=os.environ["SPOTIFY_CLIENT_SECRET"],
         redirect_uri=os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback"),
-        scope="user-read-playback-state user-modify-playback-state playlist-modify-public playlist-modify-private",
+        scope=("user-read-playback-state user-modify-playback-state playlist-modify-public "
+               "playlist-modify-private user-library-read"),
         cache_path=f"{VOLUME_MOUNT}/.spotify_cache",
     )
+    secret = os.environ.get("SPOTIFY_CLIENT_SECRET")
+    oauth = SpotifyOAuth(client_secret=secret, **kwargs) if secret else SpotifyPKCE(**kwargs)
     refresh_token = os.environ.get("SPOTIFY_REFRESH_TOKEN")
     if refresh_token:
         token_info = oauth.refresh_access_token(refresh_token)

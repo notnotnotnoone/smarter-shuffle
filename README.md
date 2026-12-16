@@ -29,7 +29,7 @@
 
 | Need | Why | Required? |
 | :--- | :--- | :---: |
-| [Python 3.11+](https://www.python.org/downloads/) | Runs the engine and setup page | Yes |
+| [Python 3.11+](https://www.python.org/downloads/) | Runs the engine, terminal setup and galaxy server | Yes |
 | A Spotify Premium account | Smarter Shuffle queues songs on your active playback, which Spotify limits to Premium | Yes |
 | [Node.js](https://nodejs.org) | Builds the 3D galaxy (the setup page does it for you) | Only for the galaxy |
 | A [Modal](https://modal.com) account | 24/7 cloud mode | Optional |
@@ -47,26 +47,27 @@ cd smarter-shuffle
 | :--- | :--- |
 | Double-click **`Start.bat`** | `python3 start.py` |
 
-The first run creates a private `.venv` folder, installs everything into it, and opens the setup page at <http://127.0.0.1:8787>. Nothing is installed system-wide. If the page does not open, visit that address yourself.
+The first run creates a private `.venv` folder, installs everything into it, and opens a terminal **pre-flight** checklist. Nothing is installed system-wide. Prefer a browser? Run `python start.py --web` (or `python start.py web`) to use the setup page at <http://127.0.0.1:8787> instead — both drive the same setup.
 
-**3. Follow the setup page** (about five minutes)
+**3. Follow the pre-flight checklist** (about three minutes)
 
-1. **Connect Spotify.** Create a free app in the [Spotify dashboard](https://developer.spotify.com/dashboard), then paste its Client ID and Client Secret. Add the Redirect URI the page shows you (`http://127.0.0.1:8787/callback`) to the app's settings and click **Save** there.
-2. **Sign in.** One button; the page stores your token in `.env`.
-3. **Pick a playlist.** This seed playlist is what the engine learns your taste from. Click it; no links to copy.
-4. **Start listening.** Run on this computer, or deploy to the cloud (Modal) with one button.
+1. **Connect Spotify.** Create a free app in the [Spotify dashboard](https://developer.spotify.com/dashboard) while signed in with a Premium account (the free Personal tier is enough). Paste the Redirect URI the checklist copies for you (`http://127.0.0.1:8787/callback` — use `127.0.0.1`, Spotify rejects `localhost`), tick **Web API**, and **Save**. Then copy the app's **Client ID** from Settings; paste it into the checklist (copying it puts it straight into the field). No Client Secret is needed.
+2. **Sign in.** The Spotify tab finishes on its own. If your browser can't reach the local callback, paste the address-bar link back into the checklist.
+3. **Pick a playlist.** Click one of yours, or pick **Build a seed from Liked Songs** to have a private seed playlist created for you.
+4. **Launch.** Run on this computer, or deploy to the cloud (Modal) with one button. The launch console then waits for your first queued pick and shows it live; press `g` to open the 3D galaxy.
 
 **4. Play something**
 
-Start playing any song in Spotify on any device (desktop, phone, or car). Smarter Shuffle watches playback and queues the next pick on its own. Open the galaxy from the setup page to watch its decisions live.
+Start playing any song in Spotify on any device (desktop, phone, or car). Smarter Shuffle watches playback and queues the next pick on its own. Open the galaxy with `g` (or from the setup page) to watch its decisions live.
 
-The Discord phone remote and Last.fm are optional extras on the last step. Next time, start it the same way you did in step 2.
+The Discord phone remote, Last.fm and building the 3D galaxy are optional extras — press `e` in the terminal UI or expand them on the setup page. Next time, `python start.py` lands straight in the launch console.
 
 <details>
 <summary><b>Commands</b></summary>
 
 ```bash
-python start.py                  # setup page and galaxy at http://127.0.0.1:8787
+python start.py                  # terminal pre-flight on first run, then the launch console
+python start.py --web            # browser setup page + galaxy at http://127.0.0.1:8787
 python start.py check            # what is set up and what is left
 python start.py headless         # listen without the web page
 python start.py backfill --limit 50   # pre-analyze your playlist
@@ -86,8 +87,9 @@ shuffle/
   music/          finds songs and matches them on Spotify
   audio/          previews, embeddings, analysis (extractors/)
   galaxy/         the 3D map of your library
-  web/            local server and the setup page
-  setup/          setup checks, Spotify sign-in, cloud deploy
+  web/            local server, browser setup page and galaxy hosting
+  tui/            terminal pre-flight, launch console and key bindings
+  setup/          setup checks, Spotify sign-in (PKCE), cloud deploy
   cloud/          Modal
   remote/         Discord phone remote
 frontend/         the 3D galaxy (React)

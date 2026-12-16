@@ -27,22 +27,25 @@
 
     <section data-panel="keys" hidden>
       <h1>Connect your Spotify</h1>
-      <p class="lead">Spotify asks everyone to create their own free “app” so this can control their playback. You only do it once.</p>
+      <p class="lead">Spotify asks every app to bring its own free developer app so this can control your playback. You only do it once — sign in to the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a> with a Premium account. The free Personal tier is enough.</p>
       <ol class="howto">
         <li>
           Open Spotify's developer page and press <b>Create app</b>. Any name and description work.
           <a class="button ghost" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Open Spotify developer page</a>
         </li>
         <li>
-          Paste this into <b>Redirect URIs</b>, press <b>Add</b>, tick <b>Web API</b>, then <b>Save</b>.
+          Paste this into <b>Redirect URIs</b> (use <code>127.0.0.1</code> exactly — Spotify rejects <code>localhost</code>), press <b>Add</b>, tick <b>Web API</b>, then <b>Save</b>.
           <span class="copy"><code id="redirect"></code><button type="button" class="ghost" data-copy="redirect">Copy</button></span>
         </li>
-        <li>Open the app's <b>Settings</b>. Copy the two values below from there.</li>
+        <li>Open the app's <b>Settings</b> and copy its <b>Client ID</b> (press <b>View client ID</b>). That's the only value Smarter Shuffle needs.</li>
       </ol>
       <form id="keys-form" autocomplete="off">
         <label>Client ID<input name="client_id" spellcheck="false" required></label>
-        <label>Client secret<small>Press “View client secret” to see it</small><input name="client_secret" type="password" required></label>
-        <button class="primary">Check and save</button>
+        <details class="legacy">
+          <summary>Older app with a client secret?</summary>
+          <label>Client secret<small>Only for apps that still use the old secret-based sign-in. New apps can leave this blank.</small><input name="client_secret" type="password"></label>
+        </details>
+        <button class="primary">Save Client ID</button>
         <p class="note" role="status"></p>
       </form>
     </section>

@@ -62,7 +62,7 @@ function render() {
   $$('[data-mirror="redirect"]').forEach((el) => { el.textContent = status.redirect_uri; });
   const id = $('[name="client_id"]');
   if (!id.value && document.activeElement !== id) id.value = status.client_id;
-  if (status.done.keys) $('[name="client_secret"]').placeholder = "Saved. Paste again only to change it";
+  if (status.has_secret) $('[name="client_secret"]').placeholder = "Saved. Paste again only to change it";
 
   $("#signed-in").hidden = !status.done.signin;
   $("#signin-button").textContent = status.done.signin ? "Sign in again" : "Sign in with Spotify";
@@ -110,12 +110,37 @@ function card(p) {
   return b;
 }
 
+function likedCard() {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "liked";
+  b.setAttribute("role", "option");
+  b.setAttribute("aria-selected", "false");
+  const art = document.createElement("span");
+  art.className = "blank star";
+  art.textContent = "★";
+  const name = document.createElement("b");
+  name.textContent = "Build a seed from Liked Songs";
+  const hint = document.createElement("small");
+  hint.textContent = "Creates a private playlist for you";
+  b.append(art, name, hint);
+  b.addEventListener("click", async () => {
+    if (await busy(b, $("#playlist-note"), "Building your seed playlist…", () => api("playlist/from-liked", {}))) {
+      await refresh();
+      show("run");
+    }
+  });
+  return b;
+}
+
 function drawPlaylists() {
   const wanted = $("#filter").value.trim().toLowerCase();
   const found = (playlists || []).filter((p) => p.name.toLowerCase().includes(wanted));
-  $("#playlists").replaceChildren(...found.map(card));
-  if (playlists && !found.length) note($("#playlist-note"), wanted ? "No playlist with that name." : "No playlists found. Paste a link below.");
-  else note($("#playlist-note"), "");
+  const showLiked = !wanted || "build a seed from liked songs".includes(wanted);
+  const cards = [...(showLiked ? [likedCard()] : []), ...found.map(card)];
+  $("#playlists").replaceChildren(...cards);
+  if (playlists && !found.length && !showLiked) note($("#playlist-note"), "No playlist with that name.");
+  else note($("#playlist-note"), playlists && !playlists.length && !wanted ? "No playlists found. Paste a link below, or build a seed from Liked Songs." : "");
 }
 
 async function loadPlaylists() {
@@ -181,7 +206,7 @@ function onSubmit(formId, path, working, after) {
   });
 }
 
-onSubmit("#keys-form", "keys", "Checking with Spotify…", (form) => {
+onSubmit("#keys-form", "keys", "Saving…", (form) => {
   form.elements.client_secret.value = "";
   playlists = null;
   show(firstUnfinished());

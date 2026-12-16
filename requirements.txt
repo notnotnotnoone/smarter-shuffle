@@ -10,6 +10,7 @@ fastapi
 uvicorn[standard]
 httpx
 discord.py>=2.3
+textual
 
 # Optional serverless deployment (the setup page installs this):
 # modal

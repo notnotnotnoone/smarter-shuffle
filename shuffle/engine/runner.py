@@ -30,20 +30,31 @@ def _load_dotenv(path: str = ".env") -> None:
 
 
 def build_spotify():
-    """Build spotipy client from env (CLIENT_ID/SECRET/REDIRECT). None if unavailable."""
+    """Build spotipy client from env (CLIENT_ID/[SECRET]/REDIRECT). None if unavailable.
+
+    New apps have no secret and use PKCE; older apps with a secret keep using it.
+    """
     _load_dotenv()
     try:
         import spotipy
-        from spotipy.oauth2 import SpotifyOAuth
+        from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE
     except Exception:
         return None
     try:
-        return spotipy.Spotify(auth_manager=SpotifyOAuth(
+        from shuffle import paths
+
+        kwargs = dict(
             client_id=os.environ.get("SPOTIFY_CLIENT_ID"),
-            client_secret=os.environ.get("SPOTIFY_CLIENT_SECRET"),
             redirect_uri=os.environ.get("SPOTIFY_REDIRECT_URI"),
             scope=SCOPE,
-        ))
+            cache_path=paths.TOKEN_CACHE,
+        )
+        secret = os.environ.get("SPOTIFY_CLIENT_SECRET")
+        if secret:
+            auth = SpotifyOAuth(client_secret=secret, **kwargs)
+        else:
+            auth = SpotifyPKCE(**kwargs)
+        return spotipy.Spotify(auth_manager=auth)
     except Exception as exc:
         log.warning("Failed to build Spotify client: %s", exc)
         return None

@@ -1,6 +1,7 @@
-"""Spotify checks used during setup: keys, playlist links, sign-in and your playlists.
+"""Spotify checks and helpers used during setup: keys, playlist links, sign-in and your playlists.
 
 Typos otherwise only surface later as a confusing OAuth page or a silent engine.
+New apps sign in with PKCE (Client ID only); old apps that saved a Client Secret keep using it.
 """
 
 from __future__ import annotations
@@ -12,6 +13,13 @@ import requests
 from shuffle import paths
 
 TOKEN_URL = "https://accounts.spotify.com/api/token"
+DASHBOARD_URL = "https://developer.spotify.com/dashboard"
+SEED_NAME = "Smarter Shuffle Seed"
+CLIENT_ID_RE = re.compile(r"[A-Za-z0-9]{32}")
+
+
+class SeedError(Exception):
+    """A seed playlist couldn't be built; the message is safe to show to the user."""
 
 
 def playlist_id(text: str) -> str | None:
@@ -23,8 +31,20 @@ def playlist_id(text: str) -> str | None:
     return text if re.fullmatch(r"[A-Za-z0-9]{22}", text) else None
 
 
+def check_client_id(client_id: str) -> tuple[bool, str]:
+    """Client IDs are 32 letters/numbers. Catch obvious paste mistakes before OAuth."""
+    cid = client_id.strip()
+    if CLIENT_ID_RE.fullmatch(cid):
+        return True, "Client ID saved."
+    if "http" in cid or "/" in cid or "spotify" in cid.lower():
+        return False, ("That looks like a link, not a Client ID. Open your app's Settings and "
+                       "press \"View client ID\".")
+    return False, ("A Spotify Client ID is exactly 32 letters and numbers (no spaces or dashes). "
+                   "Press \"View client ID\" in your app's Settings and copy it again.")
+
+
 def check_keys(client_id: str, client_secret: str, timeout: float = 10.0) -> tuple[bool, str]:
-    """Try a client-credentials token. Returns (ok, message)."""
+    """Try a client-credentials token (old apps that still have a secret). Returns (ok, message)."""
     try:
         r = requests.post(
             TOKEN_URL,
@@ -42,28 +62,63 @@ def check_keys(client_id: str, client_secret: str, timeout: float = 10.0) -> tup
     return True, "Spotify accepted your keys."
 
 
-def oauth(env: dict, redirect_uri: str, state: str | None = None, open_browser: bool = False):
-    from spotipy.oauth2 import SpotifyOAuth
+def uses_pkce(env: dict) -> bool:
+    """No Client Secret saved means this is a new-style app using PKCE."""
+    return not env.get("SPOTIFY_CLIENT_SECRET")
+
+
+def oauth(env: dict, redirect_uri: str, state: str | None = None, open_browser: bool = False,
+          cache_path: str = paths.TOKEN_CACHE):
+    from spotipy.oauth2 import SpotifyOAuth, SpotifyPKCE
 
     from shuffle.engine.runner import SCOPE
 
+    scope = SCOPE + " playlist-read-private"  # private playlists appear in the click-to-pick list
+    if uses_pkce(env):
+        return SpotifyPKCE(
+            client_id=env["SPOTIFY_CLIENT_ID"],
+            redirect_uri=redirect_uri,
+            scope=scope,
+            cache_path=cache_path,
+            state=state,
+            open_browser=open_browser,
+        )
     return SpotifyOAuth(
         client_id=env["SPOTIFY_CLIENT_ID"],
         client_secret=env["SPOTIFY_CLIENT_SECRET"],
         redirect_uri=redirect_uri,
-        # The extra scope lets setup list private playlists so you can click one.
-        scope=SCOPE + " playlist-read-private",
-        cache_path=paths.TOKEN_CACHE,
+        scope=scope,
+        cache_path=cache_path,
         state=state,
         open_browser=open_browser,
     )
 
 
-def client(env: dict, redirect_uri: str):
+def exchange_code(auth, code: str) -> None:
+    """Finish the authorization-code exchange for either flow (their spotipy signatures differ)."""
+    from spotipy.oauth2 import SpotifyPKCE
+
+    if isinstance(auth, SpotifyPKCE):
+        auth.get_access_token(code, check_cache=False)
+    else:
+        auth.get_access_token(code, as_dict=False, check_cache=False)
+
+
+def authorize_blocking(auth) -> None:
+    """Run the whole OAuth flow (opens the browser and waits locally) for either flow."""
+    from spotipy.oauth2 import SpotifyPKCE
+
+    if isinstance(auth, SpotifyPKCE):
+        auth.get_access_token(check_cache=False)
+    else:
+        auth.get_access_token(as_dict=False, check_cache=False)
+
+
+def client(env: dict, redirect_uri: str, cache_path: str = paths.TOKEN_CACHE):
     """A client that only uses the saved sign-in; None if there isn't one."""
     import spotipy
 
-    auth = oauth(env, redirect_uri)
+    auth = oauth(env, redirect_uri, cache_path=cache_path)
     token = auth.cache_handler.get_cached_token()
     if not token:
         return None
@@ -99,3 +154,72 @@ def one_playlist(sp, pid: str) -> dict | None:
         return _summary(sp.playlist(pid))
     except Exception:
         return None
+
+
+def liked_uris(sp, limit: int = 100) -> list[str]:
+    """Track URIs from the user's Liked Songs, newest first."""
+    uris: list[str] = []
+    offset = 0
+    while len(uris) < limit:
+        res = sp.current_user_saved_tracks(limit=min(50, limit - len(uris)), offset=offset) or {}
+        items = res.get("items") or []
+        for item in items:
+            track = item.get("track") if isinstance(item, dict) else None
+            if not track or not track.get("id"):
+                continue
+            uris.append(track.get("uri") or f"spotify:track:{track['id']}")
+            if len(uris) >= limit:
+                break
+        offset += len(items)
+        if not items or not res.get("next"):
+            break
+    return uris
+
+
+def _owned_seed_id(sp, user_id: str) -> str | None:
+    """The user's existing 'Smarter Shuffle Seed' playlist, so retries don't pile up copies."""
+    offset = 0
+    while offset < 200:
+        res = sp.current_user_playlists(limit=50, offset=offset) or {}
+        items = res.get("items") or []
+        for p in items:
+            p = p or {}
+            owner = (p.get("owner") or {}).get("id")
+            if p.get("name") == SEED_NAME and p.get("id") and (owner == user_id or owner is None):
+                return p["id"]
+        offset += len(items)
+        if not items or not res.get("next"):
+            break
+    return None
+
+
+def liked_seed(sp, limit: int = 100) -> dict:
+    """Create (or refresh) a private seed playlist from the user's Liked Songs."""
+    uris = liked_uris(sp, limit)
+    if len(uris) < 5:
+        raise SeedError("You need at least 5 songs in Liked Songs to build a seed playlist. "
+                        "Tap the heart on a few songs in Spotify, or pick one of your playlists instead.")
+    me = sp.me() or {}
+    user_id = me.get("id")
+    if not user_id:
+        raise SeedError("Spotify didn't say which account is signed in. Sign in again and retry.")
+    pid = _owned_seed_id(sp, user_id)
+    if pid:
+        sp.playlist_replace_items(pid, uris)
+    else:
+        created = sp.user_playlist_create(
+            user_id, SEED_NAME, public=False,
+            description="Smarter Shuffle learns your taste from this playlist.",
+        ) or {}
+        pid = created.get("id")
+        if not pid:
+            raise SeedError("Spotify didn't return the new playlist. Try again.")
+        for i in range(0, len(uris), 100):
+            sp.playlist_add_items(pid, uris[i:i + 100])
+    info = one_playlist(sp, pid) or {}
+    return {
+        "id": pid,
+        "name": info.get("name") or SEED_NAME,
+        "count": info.get("count") if info.get("count") is not None else len(uris),
+        "image": info.get("image"),
+    }

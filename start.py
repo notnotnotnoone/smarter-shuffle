@@ -1,6 +1,7 @@
-"""Start Smarter Shuffle. Installs what it needs the first time, then opens your browser.
+"""Start Smarter Shuffle. Installs what it needs the first time, then opens the terminal setup.
 
     python start.py            (on Windows you can just double-click Start.bat)
+    python start.py --web      use the browser setup page instead
 """
 
 import hashlib
