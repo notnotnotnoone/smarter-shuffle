@@ -30,7 +30,7 @@
 | Need | Why | Required? |
 | :--- | :--- | :---: |
 | [Python 3.11+](https://www.python.org/downloads/) | Runs the engine and setup page | Yes |
-| A Spotify account | Smarter Shuffle queues songs on your active playback | Yes |
+| A Spotify Premium account | Smarter Shuffle queues songs on your active playback, which Spotify limits to Premium | Yes |
 | [Node.js](https://nodejs.org) | Builds the 3D galaxy (the setup page does it for you) | Only for the galaxy |
 | A [Modal](https://modal.com) account | 24/7 cloud mode | Optional |
 
