@@ -88,7 +88,7 @@ class SetupApp(App):
     CSS = CSS
 
     def __init__(self, api: Api, *, open_browser: bool = True,
-                 base_url: str = "http://127.0.0.1:8787"):
+                 base_url: str = "http://127.0.0.1:27182"):
         super().__init__()
         self.api = api
         self.open_browser = open_browser
@@ -172,7 +172,7 @@ class SetupApp(App):
                     yield Button("Finish from link", id="callback-go", classes="ghost")
                 yield Static(
                     "Saw INVALID_CLIENT: Invalid redirect URI? The address in your Spotify app must "
-                    "be exactly the Redirect URI from step 1 (127.0.0.1, with :8787/callback), "
+                    "be exactly the Redirect URI from step 1 (127.0.0.1, with :27182/callback), "
                     "and you have to press Save.", classes="note", markup=False)
                 yield Button("Continue", id="signin-continue", classes="primary")
 

@@ -16,10 +16,34 @@ TOKEN_URL = "https://accounts.spotify.com/api/token"
 DASHBOARD_URL = "https://developer.spotify.com/dashboard"
 SEED_NAME = "Smarter Shuffle Seed"
 CLIENT_ID_RE = re.compile(r"[A-Za-z0-9]{32}")
+API_URL = "https://api.spotify.com/v1"
+PREMIUM_MESSAGE = (
+    "Spotify is blocking this app: the Spotify account that owns your developer app needs "
+    "an active Premium subscription. Subscribe that account (or create the app under a "
+    "Premium account and add your listening account under User Management), then wait a "
+    "few hours and try again. Manage apps: https://developer.spotify.com/dashboard"
+)
+ALLOWLIST_MESSAGE = (
+    "Spotify refused this account because it is not allowed to use your app. Add its "
+    "email under User Management for your app at https://developer.spotify.com/dashboard "
+    "(up to five users)."
+)
 
 
 class SeedError(Exception):
     """A seed playlist couldn't be built; the message is safe to show to the user."""
+
+
+def describe_error(exc: Exception) -> str:
+    """Turn Spotify's raw API errors into something actionable."""
+    msg = getattr(exc, "msg", "")
+    text = " ".join(part for part in (str(exc), str(msg)) if part)
+    low = text.lower()
+    if "premium subscription required for the owner" in low:
+        return PREMIUM_MESSAGE
+    if "user may not be registered" in low or "not be registered" in low:
+        return ALLOWLIST_MESSAGE
+    return text or exc.__class__.__name__
 
 
 def playlist_id(text: str) -> str | None:
@@ -59,12 +83,47 @@ def check_keys(client_id: str, client_secret: str, timeout: float = 10.0) -> tup
                        "Settings page (the secret is behind \"View client secret\").")
     if not r.ok:
         return True, f"Spotify returned HTTP {r.status_code} while verifying, so the keys were saved unchecked."
+    # Spotify still issues tokens when the app owner lacks Premium, so make one real
+    # Web API call now instead of discovering it later with an empty galaxy.
+    try:
+        token = (r.json() or {}).get("access_token", "")
+    except (ValueError, AttributeError, TypeError):
+        token = ""
+    if token:
+        ok, message = _probe_api(token, timeout)
+        if not ok:
+            return False, message
     return True, "Spotify accepted your keys."
 
 
 def uses_pkce(env: dict) -> bool:
     """No Client Secret saved means this is a new-style app using PKCE."""
     return not env.get("SPOTIFY_CLIENT_SECRET")
+
+
+def _probe_api(token: str, timeout: float) -> tuple[bool, str]:
+    try:
+        r = requests.get(
+            API_URL + "/search",
+            params={"q": "a", "type": "track", "limit": 1},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=timeout,
+        )
+    except requests.RequestException:
+        return True, ""
+    if r.status_code != 403:
+        return True, ""
+    try:
+        body = r.json() or {}
+        message = ((body.get("error") or {}).get("message") or "")
+    except (ValueError, AttributeError):
+        message = ""
+    low = message.lower()
+    if "premium subscription required" in low:
+        return False, PREMIUM_MESSAGE
+    if "user may not be registered" in low or "not be registered" in low:
+        return False, ALLOWLIST_MESSAGE
+    return False, f"Spotify accepted the keys but refused API access: {message or 'HTTP 403'}"
 
 
 def oauth(env: dict, redirect_uri: str, state: str | None = None, open_browser: bool = False,

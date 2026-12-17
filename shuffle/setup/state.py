@@ -11,7 +11,7 @@ from shuffle.config import load_config
 from shuffle.envfile import read_env
 from shuffle.setup import jobs
 
-PORT = 8787
+PORT = 27182
 REDIRECT = f"http://127.0.0.1:{PORT}/callback"
 DISCORD_KEYS = ("DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_OWNER_ID")
 

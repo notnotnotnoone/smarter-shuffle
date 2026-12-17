@@ -199,7 +199,7 @@ def create_router(engine) -> APIRouter:
                 return {**_fail("Sign in to Spotify again to see your playlists."), "items": []}
             return {"ok": True, "items": spotify.my_playlists(sp)}
         except Exception as exc:
-            return {**_fail(f"Couldn't load your playlists: {exc}"), "items": []}
+            return {**_fail(f"Couldn't load your playlists: {spotify.describe_error(exc)}"), "items": []}
 
     @router.post("/api/setup/playlist")
     def playlist(body: dict):

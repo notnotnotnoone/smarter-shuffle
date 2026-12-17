@@ -18,7 +18,7 @@ export function BackendOffline({ reconnecting }: { reconnecting: boolean }) {
   return (
     <section className="panel offline-card" role="alert">
       <h2 className="caps">Can't reach the Smarter Shuffle server</h2>
-      <p>The galaxy is frozen because nothing is answering on port 8787. In the project folder, run:</p>
+      <p>The galaxy is frozen because nothing is answering on port 27182. In the project folder, run:</p>
       <pre>python start.py</pre>
       <p className="dim">
         On Windows you can double-click <code>Start.bat</code> instead. This page reconnects by itself, so no

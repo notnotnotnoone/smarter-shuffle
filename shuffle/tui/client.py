@@ -16,7 +16,7 @@ class ApiError(Exception):
 
 
 class Api:
-    def __init__(self, base_url: str = "http://127.0.0.1:8787", timeout: float = 15.0):
+    def __init__(self, base_url: str = "http://127.0.0.1:27182", timeout: float = 15.0):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._session = requests.Session()

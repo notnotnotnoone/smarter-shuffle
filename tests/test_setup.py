@@ -69,9 +69,32 @@ def test_setup_page_is_served_and_is_where_an_unbuilt_ui_goes(app):
     assert client.get("/", follow_redirects=False).headers["location"] == "/setup"
 
 
+def test_premium_required_keys_are_rejected_with_help():
+    blocked = _resp(403, {"error": {"message": "Active premium subscription required for the owner of the app."}})
+    with patch.object(spotify.requests, "post", return_value=_resp(200, {"access_token": "t"})), \
+         patch.object(spotify.requests, "get", return_value=blocked):
+        ok, msg = spotify.check_keys("i", "s")
+    assert not ok and "Premium" in msg and "User Management" in msg
+
+
+def test_keys_check_still_passes_when_probe_cannot_reach_spotify():
+    with patch.object(spotify.requests, "post", return_value=_resp(200, {"access_token": "t"})), \
+         patch.object(spotify.requests, "get", side_effect=spotify.requests.ConnectionError()):
+        assert spotify.check_keys("i", "s")[0] is True
+
+
+def test_describe_error_explains_premium_and_allowlist_blocks():
+    premium = RuntimeError("http status: 403 - Active premium subscription required for the owner of the app.")
+    assert "Premium" in spotify.describe_error(premium)
+    allow = RuntimeError("http status: 403 - Check settings on https://developer.spotify.com/dashboard, the user may not be registered.")
+    assert "User Management" in spotify.describe_error(allow)
+    assert spotify.describe_error(RuntimeError("boom")) == "boom"
+
+
 def test_saving_keys_never_echoes_the_secret(app):
     client, engine, tmp = app
-    with patch.object(spotify.requests, "post", return_value=_resp(200, {"access_token": "t"})):
+    with patch.object(spotify.requests, "post", return_value=_resp(200, {"access_token": "t"})), \
+         patch.object(spotify.requests, "get", return_value=_resp(200, {})):
         assert client.post("/api/setup/keys", json={"client_id": "abc", "client_secret": "hush"}).json()["ok"]
     assert read_env(str(tmp / ".env"))["SPOTIFY_CLIENT_SECRET"] == "hush"
     assert engine.config["client_id"] == "abc"
@@ -136,7 +159,7 @@ class FakePKCEAuth(SpotifyPKCE):
 
     def __init__(self, state="st123"):
         super().__init__(client_id="abcdef0123456789abcdef0123456789",
-                         redirect_uri="http://127.0.0.1:8787/callback", state=state,
+                         redirect_uri="http://127.0.0.1:27182/callback", state=state,
                          scope="user-read-playback-state", cache_handler=_Cache(), open_browser=False)
         self.url = f"https://accounts.spotify.com/authorize?code_challenge=abc&state={state}"
         self.exchanged = None
@@ -378,7 +401,7 @@ def test_engine_spotify_builder_uses_pkce_for_new_apps(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)  # don't read the repo's real .env
     monkeypatch.setattr(paths, "TOKEN_CACHE", str(tmp_path / ".cache"))
     monkeypatch.setenv("SPOTIFY_CLIENT_ID", "abcdef0123456789abcdef0123456789")
-    monkeypatch.setenv("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8787/callback")
+    monkeypatch.setenv("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:27182/callback")
     monkeypatch.setenv("SPOTIFY_CLIENT_SECRET", "")
     sp = runner.build_spotify()
     assert sp is not None and type(sp.auth_manager).__name__ == "SpotifyPKCE"

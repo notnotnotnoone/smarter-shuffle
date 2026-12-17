@@ -21,7 +21,7 @@ def fetch_tracks(sp, playlist_id: str, limit: int) -> list[dict]:
     out: list[dict] = []
     res = sp.playlist_items(playlist_id, limit=min(limit, 100)) or {}
     for item in res.get("items", []):
-        track = item.get("track") if isinstance(item, dict) else None
+        track = (item.get("item") or item.get("track")) if isinstance(item, dict) else None
         if not track or not track.get("id"):
             continue
         artists = track.get("artists") or []

@@ -47,11 +47,11 @@ cd smarter-shuffle
 | :--- | :--- |
 | Double-click **`Start.bat`** | `python3 start.py` |
 
-The first run creates a private `.venv` folder, installs everything into it, and opens a terminal **pre-flight** checklist. Nothing is installed system-wide. Prefer a browser? Run `python start.py --web` (or `python start.py web`) to use the setup page at <http://127.0.0.1:8787> instead — both drive the same setup.
+The first run creates a private `.venv` folder, installs everything into it, and opens a terminal **pre-flight** checklist. Nothing is installed system-wide. Prefer a browser? Run `python start.py --web` (or `python start.py web`) to use the setup page at <http://127.0.0.1:27182> instead — both drive the same setup.
 
 **3. Follow the pre-flight checklist** (about three minutes)
 
-1. **Connect Spotify.** Create a free app in the [Spotify dashboard](https://developer.spotify.com/dashboard) while signed in with a Premium account (the free Personal tier is enough). Paste the Redirect URI the checklist copies for you (`http://127.0.0.1:8787/callback` — use `127.0.0.1`, Spotify rejects `localhost`), tick **Web API**, and **Save**. Then copy the app's **Client ID** from Settings; paste it into the checklist (copying it puts it straight into the field). No Client Secret is needed.
+1. **Connect Spotify.** Create a free app in the [Spotify dashboard](https://developer.spotify.com/dashboard) while signed in with a Premium account (the free Personal tier is enough). Paste the Redirect URI the checklist copies for you (`http://127.0.0.1:27182/callback` — use `127.0.0.1`, Spotify rejects `localhost`), tick **Web API**, and **Save**. Then copy the app's **Client ID** from Settings; paste it into the checklist (copying it puts it straight into the field). No Client Secret is needed.
 2. **Sign in.** The Spotify tab finishes on its own. If your browser can't reach the local callback, paste the address-bar link back into the checklist.
 3. **Pick a playlist.** Click one of yours, or pick **Build a seed from Liked Songs** to have a private seed playlist created for you.
 4. **Launch.** Run on this computer, or deploy to the cloud (Modal) with one button. The launch console then waits for your first queued pick and shows it live; press `g` to open the 3D galaxy.
@@ -67,7 +67,7 @@ The Discord phone remote, Last.fm and building the 3D galaxy are optional extras
 
 ```bash
 python start.py                  # terminal pre-flight on first run, then the launch console
-python start.py --web            # browser setup page + galaxy at http://127.0.0.1:8787
+python start.py --web            # browser setup page + galaxy at http://127.0.0.1:27182
 python start.py check            # what is set up and what is left
 python start.py headless         # listen without the web page
 python start.py backfill --limit 50   # pre-analyze your playlist
@@ -112,6 +112,7 @@ Settings and secrets live in `.env` (see [`.env.example`](.env.example)); the se
 | :--- | :--- |
 | Galaxy is frozen and says it can't reach the server | Start Smarter Shuffle again. The page reconnects by itself. |
 | Spotify says *INVALID_CLIENT: Invalid redirect URI* | The Redirect URI in your Spotify app must match the one on the setup page exactly. Click **Save** on Spotify's dashboard. |
+| Logs say *Active premium subscription required for the owner of the app* | The Spotify account that owns your developer app needs an active Premium subscription. Subscribe that account (or create the app under a Premium account and add your listening account under **User Management**), wait a few hours, then restart. |
 | Installing fails on the first run | Check your connection and start it again; it continues where it stopped. |
 | Nothing gets queued | Spotify must be actively playing on a device. Press play, then check `python start.py check`. |
 | Windows says Python is missing | Install Python 3.11+ and tick **Add python.exe to PATH**, then double-click `Start.bat` again. |
@@ -163,7 +164,7 @@ Built with **React 19, React Three Fiber, Drei, and Postprocessing Bloom** (`fro
 
 1. **Playback & Pool (`shuffle/engine/daemon.py` + `pool.py`):** `daemon.poll_loop` checks Spotify playback every `5s`, grades track transitions into SQLite (`store.db`), and queues instantly from the standing pool (`pipeline.queue_from_pool`).
 2. **Reach & Blend (`shuffle/engine/picking.py` + `controls.py`):** `blend` (`0..1`) controls the share of old library favorites vs. new discoveries; `reach` (`0..1`) shifts odds across `near` (`1 - reach`), `mid` (`0.65 * reach`), and `far` (`0.35 * reach`).
-3. **Local Server & Live UI (`shuffle/web/server.py`):** FastAPI + WebSocket server on `127.0.0.1:8787` streaming `playback_tick`, `reward_event`, `queue_decision`, and `planet_added` events to the 3D Song Galaxy.
+3. **Local Server & Live UI (`shuffle/web/server.py`):** FastAPI + WebSocket server on `127.0.0.1:27182` streaming `playback_tick`, `reward_event`, `queue_decision`, and `planet_added` events to the 3D Song Galaxy.
 4. **Serverless Modal (`shuffle/cloud/modal_app.py`):** A lightweight `0.25 CPU` cron checks Spotify every minute and wakes `run_active_poller`, which invokes `AudioExtractorWorker` (T4 GPU with memory snapshots) only for uncached tracks.
 
 ---

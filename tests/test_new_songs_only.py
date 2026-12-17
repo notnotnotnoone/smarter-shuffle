@@ -1,3 +1,5 @@
+import pytest
+
 from shuffle.engine import runner as main
 from shuffle.engine import pipeline
 from shuffle import store
@@ -72,3 +74,25 @@ def test_known_songs_reads_every_page_of_playlist_and_liked():
     got = main.known_songs(Lib(), "seed")
     assert len(got["ids"]) == 240 and pipeline.song_key("l119", "x") in got["songs"]
     assert got["seed_ids"][:2] == ["p0", "p1"] and len(got["seed_ids"]) == 120
+
+
+def test_known_songs_reads_playlist_entries_under_item():
+    # Spotify's /playlists/{id}/items nests the song under "item"; Liked Songs still uses "track".
+    class Lib:
+        def playlist_items(self, pid, limit=50, offset=0):
+            return {"items": [{"item": {"id": "p0", "name": "n", "artists": [{"name": "x"}]}}]}
+
+        def current_user_saved_tracks(self, limit=50, offset=0):
+            return {"items": []}
+
+    assert main.known_songs(Lib(), "seed")["seed_ids"] == ["p0"]
+
+
+def test_known_songs_explains_premium_block():
+    class Blocked:
+        def playlist_items(self, pid, limit=50, offset=0):
+            raise RuntimeError("http status: 403 - Active premium subscription required for the owner of the app.")
+
+    with pytest.raises(RuntimeError) as err:
+        main.known_songs(Blocked(), "seed")
+    assert "Premium" in str(err.value) and "User Management" in str(err.value)

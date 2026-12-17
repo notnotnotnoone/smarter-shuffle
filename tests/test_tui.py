@@ -125,7 +125,7 @@ def test_tui_signin_opens_browser_and_paste_back_finishes(tmp_path):
                     # The browser couldn't reach the callback (say it ran on another machine),
                     # so the user pastes the address-bar URL back into the terminal instead.
                     app.query_one("#callback-url", Input).value = (
-                        f"http://127.0.0.1:8787/callback?code=good&state={state_value}")
+                        f"http://127.0.0.1:27182/callback?code=good&state={state_value}")
                     await app._finish_from_paste()
                     await pilot.pause(0.2)
                 assert auth.exchanged == "good"
@@ -158,14 +158,14 @@ def test_tui_bad_paste_and_waiting_finishes_via_polling(tmp_path):
                     app.query_one("#callback-url", Input).value = "https://example.com/not-a-callback"
                     await app._finish_from_paste()
                     assert "callback" in _text(app.query_one("#signin-note")).lower()
-                    app.query_one("#callback-url", Input).value = "http://127.0.0.1:8787/callback?code=x&state=forged"
+                    app.query_one("#callback-url", Input).value = "http://127.0.0.1:27182/callback?code=x&state=forged"
                     await app._finish_from_paste()
                     assert "expired" in _text(app.query_one("#signin-note")).lower()
                     # Starting over, the browser tab finishes on its own: the poll notices.
                     await app._start_signin()
                     url2 = _text(app.query_one("#signin-url"))
                     st = parse_qs(urlparse(url2).query)["state"][0]
-                    api.complete_callback(f"http://127.0.0.1:8787/callback?code=second&state={st}")
+                    api.complete_callback(f"http://127.0.0.1:27182/callback?code=second&state={st}")
                     await app._tick()
                     await pilot.pause(0.1)
                     assert app.status["done"]["signin"] is True

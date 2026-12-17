@@ -1,6 +1,6 @@
 """The local server: setup page, galaxy, engine state and live events.
 
-    python start.py                      # http://127.0.0.1:8787
+    python start.py                      # http://127.0.0.1:27182
     cd frontend; npm run dev             # optional: hot-reload UI at http://localhost:5173
 
 Only listens on this computer and ignores requests from other websites.
@@ -31,7 +31,7 @@ from shuffle import paths
 from shuffle.envfile import read_env, save_env
 from shuffle.setup import api as setup_api
 from shuffle.setup import state as setup_state
-from shuffle.setup.spotify import playlist_id
+from shuffle.setup.spotify import describe_error, playlist_id
 
 log = logging.getLogger(__name__)
 
@@ -194,6 +194,7 @@ class Engine:
     def library(self, sp) -> list:
         """Seed playlist, Liked Songs and play history, de-duplicated."""
         found: dict = {}
+        problems: list[str] = []
 
         def pages(label, fetch):
             offset = 0
@@ -202,14 +203,16 @@ class Engine:
                     res = fetch(offset) or {}
                     items = res.get("items") or []
                     for item in items:
-                        meta = _track_meta(item.get("track"))
+                        meta = _track_meta(item.get("item") or item.get("track"))
                         if meta and len(found) < self.max_tracks:
                             found.setdefault(meta["id"], meta)
                     offset += len(items)
                     if not items or not res.get("next"):
                         break
             except Exception as exc:
-                self.log_line(f"Could not read {label}: {exc}")
+                line = f"Could not read {label}: {describe_error(exc)}"
+                problems.append(line)
+                self.log_line(line)
 
         seed = self._seed()
         if seed:
@@ -226,6 +229,8 @@ class Engine:
                     found[tid] = meta
         if len(found) >= self.max_tracks:
             self.log_line(f"Library capped at {self.max_tracks} songs.")
+        if not found and problems:
+            raise RuntimeError(problems[0])
         return list(found.values())
 
     def rebuild(self) -> None:

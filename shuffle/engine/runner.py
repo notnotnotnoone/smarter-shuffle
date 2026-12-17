@@ -87,34 +87,38 @@ def known_songs(sp, seed_playlist_id: str) -> dict:
     Raises if either can't be read, because without them "new" means nothing.
     """
     from shuffle.engine.pipeline import song_key
+    from shuffle.setup.spotify import describe_error
 
     ids, songs, seed_ids, library = set(), set(), [], {}
-    for fetch, is_seed in (
-        (lambda o: sp.playlist_items(seed_playlist_id, limit=50, offset=o), True),
-        (lambda o: sp.current_user_saved_tracks(limit=50, offset=o), False),
+    for label, fetch, is_seed in (
+        ("the seed playlist", lambda o: sp.playlist_items(seed_playlist_id, limit=50, offset=o), True),
+        ("Liked Songs", lambda o: sp.current_user_saved_tracks(limit=50, offset=o), False),
     ):
         offset = 0
-        while True:
-            res = fetch(offset) or {}
-            items = res.get("items") or []
-            for item in items:
-                track = item.get("track") if isinstance(item, dict) else None
-                if not track or not track.get("id"):
-                    continue
-                artists = track.get("artists") or []
-                title = track.get("name", "")
-                artist = artists[0].get("name", "") if artists else ""
-                ids.add(track["id"])
-                songs.add(song_key(title, artist))
-                library[track["id"]] = {
-                    "id": track["id"], "title": title, "artist": artist,
-                    "uri": track.get("uri") or f"spotify:track:{track['id']}",
-                }
-                if is_seed:
-                    seed_ids.append(track["id"])
-            offset += len(items)
-            if not items or not res.get("next"):
-                break
+        try:
+            while True:
+                res = fetch(offset) or {}
+                items = res.get("items") or []
+                for item in items:
+                    track = (item.get("item") or item.get("track")) if isinstance(item, dict) else None
+                    if not track or not track.get("id"):
+                        continue
+                    artists = track.get("artists") or []
+                    title = track.get("name", "")
+                    artist = artists[0].get("name", "") if artists else ""
+                    ids.add(track["id"])
+                    songs.add(song_key(title, artist))
+                    library[track["id"]] = {
+                        "id": track["id"], "title": title, "artist": artist,
+                        "uri": track.get("uri") or f"spotify:track:{track['id']}",
+                    }
+                    if is_seed:
+                        seed_ids.append(track["id"])
+                offset += len(items)
+                if not items or not res.get("next"):
+                    break
+        except Exception as exc:
+            raise RuntimeError(f"Could not read {label}: {describe_error(exc)}") from exc
     return {"ids": ids, "songs": songs, "seed_ids": seed_ids,
             "library": list(library.values())}
 

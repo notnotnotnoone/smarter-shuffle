@@ -35,7 +35,7 @@ def engine(tmp_path):
 
 @pytest.fixture
 def client(engine):
-    return TestClient(server.create_app(engine), base_url="http://127.0.0.1:8787")
+    return TestClient(server.create_app(engine), base_url="http://127.0.0.1:27182")
 
 
 def test_rebuild_then_galaxy_has_library_and_hides_secret(client):
@@ -51,6 +51,23 @@ def test_blank_secret_keeps_the_saved_one(client, engine):
     assert engine.config["client_secret"] == "hush" and engine.config["client_id"] == "new"
 
 
+class PremiumBlockedSpotify:
+    def _blocked(self, *args, **kwargs):
+        raise RuntimeError("http status: 403, code: -1 - Active premium subscription required for the owner of the app.")
+
+    playlist_items = current_user_saved_tracks = track = _blocked
+
+
+def test_premium_block_stops_empty_galaxy_and_explains_it(tmp_path):
+    eng = server.Engine(root=str(tmp_path), sp_factory=PremiumBlockedSpotify, extract_fn=fake_extract)
+    eng.save_config({"seed_playlist": "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"})
+    with pytest.raises(RuntimeError) as err:
+        eng.rebuild()
+    assert "Premium" in str(err.value) and "User Management" in str(err.value)
+    assert any("Premium" in line for line in eng.logs)
+    assert not any("Galaxy ready" in line for line in eng.logs)
+
+
 def test_state_and_route(client):
     client.post("/api/galaxy/rebuild")
     assert client.get("/api/state").json()["engine_state"] == "idle"
@@ -62,7 +79,7 @@ def test_state_and_route(client):
 
 def test_socket_sends_snapshot_then_events(client, engine):
     with client:
-        with client.websocket_connect("ws://127.0.0.1:8787/ws") as ws:
+        with client.websocket_connect("ws://127.0.0.1:27182/ws") as ws:
             assert ws.receive_json()["type"] == "state_snapshot"
             engine.on_grade("id1", -1.0, 4000)
             msg = ws.receive_json()
